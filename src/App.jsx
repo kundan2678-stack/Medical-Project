@@ -1,122 +1,289 @@
-import { format } from 'date-fns'
-import { Activity, Calendar, CheckCircle2, Palette } from 'lucide-react'
+import { useState } from 'react'
+import {
+  Activity,
+  CalendarCheck,
+  Clock,
+  SearchX,
+  Stethoscope,
+  Users,
+} from 'lucide-react'
+import {
+  Button,
+  DashboardCard,
+  EmptyState,
+  FormInput,
+  Modal,
+  SearchBar,
+  StatusBadge,
+} from './components/common'
 
-const COLOR_TOKENS = [
-  { name: 'Primary Blue', token: 'bg-primary', hex: '#2563EB' },
-  { name: 'Secondary Teal', token: 'bg-secondary', hex: '#14B8A6' },
-  { name: 'Accent Blue', token: 'bg-accent', hex: '#0EA5E9' },
-  { name: 'Background', token: 'bg-background', hex: '#F8FAFC' },
-  { name: 'Surface', token: 'bg-surface', hex: '#FFFFFF' },
-  { name: 'Dark Navy', token: 'bg-navy', hex: '#0F172A' },
-  { name: 'Muted Text', token: 'bg-text-muted', hex: '#64748B' },
-  { name: 'Border', token: 'bg-border', hex: '#E2E8F0' },
-  { name: 'Success Green', token: 'bg-success', hex: '#22C55E' },
-  { name: 'Warning Yellow', token: 'bg-warning', hex: '#F59E0B' },
-  { name: 'Error Red', token: 'bg-error', hex: '#EF4444' },
-  { name: 'Info Blue', token: 'bg-info', hex: '#3B82F6' },
+const DEMO_QUEUE_ITEMS = [
+  { id: 'TOK-101', patient: 'Priya Nair', doctor: 'Dr. Aarav Mehta', status: 'IN_CONSULTATION' },
+  { id: 'TOK-102', patient: 'Liam Carter', doctor: 'Dr. Elena Vance', status: 'CALLED' },
+  { id: 'TOK-103', patient: 'Maya Lin', doctor: 'Dr. Aarav Mehta', status: 'WAITING' },
+  { id: 'TOK-104', patient: 'Noah Brooks', doctor: 'Dr. Omar Farooq', status: 'BOOKED' },
+  { id: 'TOK-105', patient: 'Sofia Alvarez', doctor: 'Dr. Elena Vance', status: 'COMPLETED' },
+  { id: 'TOK-106', patient: 'Ethan Ross', doctor: 'Dr. Omar Farooq', status: 'CANCELLED' },
 ]
 
-const TODAY_LABEL = format(new Date(), 'EEEE, MMM d, yyyy')
-
 function App() {
+  const [isLoading, setIsLoading] = useState(false)
+  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [patientName, setPatientName] = useState('')
+  const [email, setEmail] = useState('patient@demo.mediqueue.local')
+  const [forceError, setForceError] = useState(false)
+
+  const filteredItems = DEMO_QUEUE_ITEMS.filter((item) => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return true
+    return (
+      item.patient.toLowerCase().includes(q) ||
+      item.doctor.toLowerCase().includes(q) ||
+      item.id.toLowerCase().includes(q)
+    )
+  })
+
+  const emailError =
+    forceError || (email.length > 0 && !email.includes('@'))
+      ? 'Please enter a valid demo email address (must include @).'
+      : ''
+
+  const nameError =
+    forceError && !patientName.trim() ? 'Patient full name is required.' : ''
 
   return (
     <div className="min-h-screen bg-background text-text-primary">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-control bg-primary text-white">
-              <Activity className="h-5 w-5" />
+              <Activity className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="font-display text-lg font-bold tracking-tight text-navy">
-                MediQueue
+              <h1 className="font-display text-lg font-bold text-navy">
+                MediQueue — Day 2 Component Playground
               </h1>
               <p className="text-xs text-text-muted">
-                Smart Clinic Appointment &amp; Queue Management
+                Interactive preview of reusable common UI primitives (fictional demo data)
               </p>
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-sm-token bg-secondary/10 px-3 py-1 text-xs font-semibold text-secondary">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Phase 1 · Day 1 Ready
-          </span>
+          <Button variant="primary" onClick={() => setIsModalOpen(true)}>
+            Open Test Modal
+          </Button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-6 px-6 py-8">
-        <section className="rounded-section border border-border bg-surface p-6 shadow-card sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Environment &amp; Design System Verification
-              </p>
-              <h2 className="mt-1 font-display text-2xl font-bold text-navy sm:text-3xl">
-                Foundation Setup Complete
+      <main className="mx-auto max-w-6xl space-y-8 px-6 py-8">
+        {/* DashboardCard */}
+        <section className="space-y-3">
+          <h2 className="font-display text-lg font-bold text-navy">
+            1. DashboardCard
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <DashboardCard
+              title="Today's Appointments"
+              value={18}
+              icon={CalendarCheck}
+              trend="+12%"
+              description="vs yesterday"
+              color="primary"
+            />
+            <DashboardCard
+              title="Active Doctors"
+              value={6}
+              icon={Stethoscope}
+              trend="5 Online"
+              description="across 5 departments"
+              color="secondary"
+            />
+            <DashboardCard
+              title="Waiting Queue"
+              value={4}
+              icon={Clock}
+              trend="~10 min"
+              description="avg wait time"
+              color="warning"
+            />
+            <DashboardCard
+              title="Registered Patients"
+              value={142}
+              icon={Users}
+              description="fictional demo records"
+              color="info"
+            />
+          </div>
+        </section>
+
+        {/* Button Variants */}
+        <section className="rounded-card border border-border bg-surface p-6 shadow-card space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-bold text-navy">
+              2. Button Variants, Sizes &amp; Loading State
+            </h2>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsLoading((prev) => !prev)}
+            >
+              {isLoading ? 'Stop Loading State' : 'Test Loading State'}
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="primary" loading={isLoading}>
+              Primary Action
+            </Button>
+            <Button variant="secondary" loading={isLoading}>
+              Secondary Teal
+            </Button>
+            <Button variant="outline">Outline</Button>
+            <Button variant="danger">Cancel / Danger</Button>
+            <Button variant="ghost">Ghost</Button>
+            <Button variant="primary" disabled>
+              Disabled
+            </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-border pt-4">
+            <Button size="sm">Small Button</Button>
+            <Button size="md">Medium Button</Button>
+            <Button size="lg">Large Button</Button>
+          </div>
+        </section>
+
+        {/* StatusBadge */}
+        <section className="rounded-card border border-border bg-surface p-6 shadow-card space-y-4">
+          <h2 className="font-display text-lg font-bold text-navy">
+            3. StatusBadge (All Appointment &amp; Availability States)
+          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <StatusBadge status="BOOKED" />
+            <StatusBadge status="WAITING" />
+            <StatusBadge status="CALLED" />
+            <StatusBadge status="IN_CONSULTATION" />
+            <StatusBadge status="COMPLETED" />
+            <StatusBadge status="CANCELLED" />
+            <StatusBadge status="ACTIVE" size="sm" />
+            <StatusBadge status="INACTIVE" size="sm" />
+            <StatusBadge status="CUSTOM_FALLBACK" size="sm" />
+          </div>
+        </section>
+
+        {/* SearchBar + EmptyState + FormInput */}
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="rounded-card border border-border bg-surface p-6 shadow-card space-y-4">
+            <h2 className="font-display text-lg font-bold text-navy">
+              4. SearchBar &amp; EmptyState
+            </h2>
+            <SearchBar
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search token, patient, or doctor (try 'xyz' for empty state)..."
+              ariaLabel="Search demo queue items"
+            />
+
+            {filteredItems.length === 0 ? (
+              <EmptyState
+                icon={SearchX}
+                title="No matching queue entries"
+                description={`Nothing matched "${searchQuery}". Try clearing your search filter.`}
+                actionLabel="Clear search"
+                onAction={() => setSearchQuery('')}
+              />
+            ) : (
+              <ul className="divide-y divide-border rounded-control border border-border">
+                {filteredItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
+                  >
+                    <div>
+                      <span className="font-mono text-xs font-semibold text-primary">
+                        {item.id}
+                      </span>{' '}
+                      <span className="font-medium text-navy">{item.patient}</span>
+                      <p className="text-xs text-text-muted">{item.doctor}</p>
+                    </div>
+                    <StatusBadge status={item.status} size="sm" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-card border border-border bg-surface p-6 shadow-card space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-lg font-bold text-navy">
+                5. FormInput &amp; Validation States
               </h2>
-              <p className="mt-2 max-w-2xl text-sm text-text-muted">
-                Vite + React (JavaScript only), Tailwind CSS v4 via{' '}
-                <code className="font-mono text-xs text-navy">@tailwindcss/vite</code>,
-                Lucide icons, and <code className="font-mono text-xs text-navy">date-fns</code>{' '}
-                are active. Demo data &amp; role dashboards arrive across Days 2–5.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 rounded-control border border-border bg-background px-3.5 py-2 text-xs font-medium text-text-muted">
-              <Calendar className="h-4 w-4 text-primary" />
-              <span>{TODAY_LABEL}</span>
-            </div>
-          </div>
-
-          <div className="mt-6 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-card border border-border bg-background p-4">
-              <p className="text-xs font-medium text-text-muted">Display Font</p>
-              <p className="mt-1 font-display text-lg font-bold text-navy">
-                Manrope Headings
-              </p>
-            </div>
-            <div className="rounded-card border border-border bg-background p-4">
-              <p className="text-xs font-medium text-text-muted">Body Font</p>
-              <p className="mt-1 font-sans text-base font-medium text-text-primary">
-                Inter UI Copy
-              </p>
-            </div>
-            <div className="rounded-card border border-border bg-background p-4">
-              <p className="text-xs font-medium text-text-muted">Monospace Token</p>
-              <p className="mt-1 font-mono text-base font-semibold text-primary">
-                TOK-014 · 09:30 AM
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="rounded-card border border-border bg-surface p-6 shadow-card">
-          <div className="mb-4 flex items-center gap-2">
-            <Palette className="h-5 w-5 text-primary" />
-            <h3 className="font-display text-lg font-bold text-navy">
-              MediQueue Design Tokens
-            </h3>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-            {COLOR_TOKENS.map((item) => (
-              <div
-                key={item.name}
-                className="flex items-center gap-3 rounded-control border border-border bg-background p-2.5"
+              <Button
+                variant={forceError ? 'danger' : 'outline'}
+                size="sm"
+                onClick={() => setForceError((prev) => !prev)}
               >
-                <span
-                  className={`h-8 w-8 shrink-0 rounded-sm-token border border-border ${item.token}`}
-                />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-text-primary">
-                    {item.name}
-                  </p>
-                  <p className="font-mono text-[11px] text-text-muted">{item.hex}</p>
-                </div>
+                {forceError ? 'Clear Simulated Errors' : 'Simulate Form Errors'}
+              </Button>
+            </div>
+
+            <form
+              className="space-y-4"
+              onSubmit={(event) => {
+                event.preventDefault()
+                setIsModalOpen(true)
+              }}
+            >
+              <FormInput
+                label="Patient Full Name"
+                value={patientName}
+                onChange={(e) => setPatientName(e.target.value)}
+                required
+                placeholder="e.g., Priya Nair (fictional)"
+                error={nameError}
+              />
+              <FormInput
+                label="Demo Email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                placeholder="name@demo.mediqueue.local"
+                error={emailError}
+              />
+              <div className="flex justify-end">
+                <Button type="submit" variant="primary">
+                  Preview Submit Modal
+                </Button>
               </div>
-            ))}
-          </div>
-        </section>
+            </form>
+          </section>
+        </div>
       </main>
+
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Reusable Modal Preview"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setIsModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={() => setIsModalOpen(false)}>
+              Confirm Action
+            </Button>
+          </>
+        }
+      >
+        <p className="text-text-muted">
+          This accessible dialog (<code className="font-mono text-xs">role="dialog"</code>)
+          closes when you click <strong>Cancel</strong>, press <strong>Escape</strong>, or
+          click the backdrop. On Day 4, this exact component will confirm{' '}
+          <strong>Reset Demo Data</strong>.
+        </p>
+      </Modal>
     </div>
   )
 }
