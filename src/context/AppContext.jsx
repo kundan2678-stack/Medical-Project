@@ -1,66 +1,75 @@
 import { useCallback, useMemo, useState } from 'react'
+import {
+  initializeStorage,
+  resetDemoData as resetStoredDemoData,
+  setCurrentUserId,
+} from '../services/storageService'
 import { AppContext } from './useApp'
 
-const DEMO_USERS = [
-  {
-    id: 'user-patient-1',
-    name: 'Priya Nair',
-    email: 'priya.nair@demo.mediqueue.local',
-    role: 'patient',
-    isActive: true,
-    createdAt: '2026-12-01T09:00:00.000Z',
-  },
-  {
-    id: 'user-doctor-1',
-    name: 'Dr. Aarav Mehta',
-    email: 'aarav.mehta@demo.mediqueue.local',
-    role: 'doctor',
-    isActive: true,
-    createdAt: '2026-12-01T09:00:00.000Z',
-  },
-  {
-    id: 'user-receptionist-1',
-    name: 'Samira Khan',
-    email: 'samira.khan@demo.mediqueue.local',
-    role: 'receptionist',
-    isActive: true,
-    createdAt: '2026-12-01T09:00:00.000Z',
-  },
-  {
-    id: 'user-admin-1',
-    name: 'Jordan Brooks',
-    email: 'jordan.brooks@demo.mediqueue.local',
-    role: 'admin',
-    isActive: true,
-    createdAt: '2026-12-01T09:00:00.000Z',
-  },
-]
+function buildInitialState() {
+  const initialized = initializeStorage()
+  return {
+    appData: initialized.data,
+    storageWarning: initialized.warning,
+    storageError: initialized.error,
+  }
+}
 
 /**
- * Global application state provider.
- * Day 4 uses in-memory demo role state; Day 5 swaps in `storageService.js` + `seedData.js`.
+ * Global application state provider hydrated synchronously from `storageService.js`.
  */
 export function AppProvider({ children }) {
-  const [currentUser, setCurrentUser] = useState(null)
+  const [initial] = useState(buildInitialState)
+  const [appData, setAppData] = useState(initial.appData)
+  const [storageWarning, setStorageWarning] = useState(initial.storageWarning)
+  const [storageError, setStorageError] = useState(initial.storageError)
   const [resetMessage, setResetMessage] = useState(null)
-  const [storageError, setStorageError] = useState(null)
-  const [storageWarning, setStorageWarning] = useState(null)
 
-  const loginAsRole = useCallback((role) => {
-    const matched = DEMO_USERS.find((user) => user.role === role && user.isActive) ?? null
-    setCurrentUser(matched)
-    setResetMessage(null)
-    return matched
-  }, [])
+  const currentUser = useMemo(() => {
+    if (!appData.currentUserId) return null
+    return (
+      appData.users.find(
+        (user) => user.id === appData.currentUserId && user.isActive
+      ) ?? null
+    )
+  }, [appData.currentUserId, appData.users])
+
+  const loginAsRole = useCallback(
+    (role) => {
+      const matched =
+        appData.users.find((user) => user.role === role && user.isActive) ?? null
+      const nextId = matched ? matched.id : null
+      const writeResult = setCurrentUserId(nextId)
+      if (!writeResult.ok) {
+        setStorageError(writeResult.error)
+      }
+      setAppData((prev) => ({ ...prev, currentUserId: nextId }))
+      setResetMessage(null)
+      return matched
+    },
+    [appData.users]
+  )
 
   const logout = useCallback(() => {
-    setCurrentUser(null)
+    const writeResult = setCurrentUserId(null)
+    if (!writeResult.ok) {
+      setStorageError(writeResult.error)
+    }
+    setAppData((prev) => ({ ...prev, currentUserId: null }))
     setResetMessage(null)
   }, [])
 
   const resetDemoData = useCallback(() => {
+    const result = resetStoredDemoData()
+    if (!result.ok) {
+      setStorageError(result.error)
+      return { ok: false, error: result.error }
+    }
+    setAppData(result.data)
+    setStorageError(null)
+    setStorageWarning(null)
     setResetMessage(
-      'Demo data reset preview confirmed. Persistent LocalStorage seeding connects on Day 5.'
+      'Demo data has been reset to the original fictional LocalStorage dataset.'
     )
     return { ok: true }
   }, [])
@@ -74,14 +83,14 @@ export function AppProvider({ children }) {
   const value = useMemo(
     () => ({
       currentUser,
-      users: DEMO_USERS,
-      patients: [],
-      doctors: [],
-      departments: [],
-      schedules: [],
-      appointments: [],
-      queueTokens: [],
-      notifications: [],
+      users: appData.users,
+      patients: appData.patients,
+      doctors: appData.doctors,
+      departments: appData.departments,
+      schedules: appData.schedules,
+      appointments: appData.appointments,
+      queueTokens: appData.queueTokens,
+      notifications: appData.notifications,
       storageError,
       storageWarning,
       resetMessage,
@@ -92,6 +101,7 @@ export function AppProvider({ children }) {
     }),
     [
       currentUser,
+      appData,
       storageError,
       storageWarning,
       resetMessage,
