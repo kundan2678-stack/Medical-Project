@@ -1,7 +1,63 @@
+import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { AppProvider } from './context/AppContext'
+import RoleRoute from './components/layout/RoleRoute'
+import AdminDashboard from './pages/admin/AdminDashboard'
+import DoctorDashboard from './pages/doctor/DoctorDashboard'
+import PatientDashboard from './pages/patient/PatientDashboard'
+import DemoLoginPage from './pages/public/DemoLoginPage'
 import LandingPage from './pages/public/LandingPage'
+import NotFoundPage from './pages/public/NotFoundPage'
+import ReceptionistDashboard from './pages/receptionist/ReceptionistDashboard'
+
+function LandingRoute() {
+  const navigate = useNavigate()
+  return <LandingPage onNavigateLogin={() => navigate('/login')} />
+}
 
 function App() {
-  return <LandingPage />
+  return (
+    <BrowserRouter>
+      <AppProvider>
+        <Routes>
+          <Route path="/" element={<LandingRoute />} />
+          <Route path="/login" element={<DemoLoginPage />} />
+          <Route
+            path="/patient"
+            element={
+              <RoleRoute allowedRoles={['patient']}>
+                <PatientDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/doctor"
+            element={
+              <RoleRoute allowedRoles={['doctor']}>
+                <DoctorDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/receptionist"
+            element={
+              <RoleRoute allowedRoles={['receptionist']}>
+                <ReceptionistDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RoleRoute allowedRoles={['admin']}>
+                <AdminDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route path="*" element={<NotFoundPage />} />
+        </Routes>
+      </AppProvider>
+    </BrowserRouter>
+  )
 }
 
 export default App

@@ -186,8 +186,8 @@ function LandingPage({ onNavigateLogin }) {
 
               <p className="rounded-control border border-border bg-background px-3.5 py-2.5 text-xs text-text-muted">
                 <strong className="font-semibold text-navy">Phase 1 Demo Note:</strong>{' '}
-                Both actions open the Demo Role Selector (<code className="font-mono">/login</code>{' '}
-                routing connects in Day 4). All clinic records use fictional browser-local data.
+                Both actions open the Demo Role Selector (<code className="font-mono">/login</code>).
+                All clinic records use fictional browser-local data.
               </p>
             </div>
 
