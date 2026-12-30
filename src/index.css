@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  /* MediQueue Color Tokens (MEDIQUEUE_SPEC.md Section 3) */
+  --color-primary: #2563EB;
+  --color-secondary: #14B8A6;
+  --color-accent: #0EA5E9;
+  --color-background: #F8FAFC;
+  --color-surface: #FFFFFF;
+  --color-navy: #0F172A;
+  --color-text-primary: #0F172A;
+  --color-text-muted: #64748B;
+  --color-border: #E2E8F0;
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-error: #EF4444;
+  --color-info: #3B82F6;
+
+  /* Typography */
+  --font-display: "Manrope", "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Border Radii */
+  --radius-sm-token: 8px;
+  --radius-control: 10px;
+  --radius-card: 14px;
+  --radius-section: 20px;
+
+  /* Subtle Card Shadow */
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+@layer base {
+  body {
+    margin: 0;
+    background-color: var(--color-background);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+}
