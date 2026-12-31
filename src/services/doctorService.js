@@ -249,6 +249,8 @@ export function createDoctor(
   if (!doctorsRead.ok) return { ok: false, error: doctorsRead.error }
   const deptsRead = readEntityCollectionResult(STORAGE_KEYS.DEPARTMENTS, [], customStorage)
   if (!deptsRead.ok) return { ok: false, error: deptsRead.error }
+  const usersRead = readEntityCollectionResult(STORAGE_KEYS.USERS, [], customStorage)
+  if (!usersRead.ok) return { ok: false, error: usersRead.error }
 
   const dept = deptsRead.data.find((d) => d.id === departmentId)
   if (!dept) {
@@ -261,6 +263,16 @@ export function createDoctor(
   )
   if (duplicateEmail) {
     return { ok: false, error: `A doctor with email "${email.trim()}" already exists.` }
+  }
+
+  const duplicateUserEmail = usersRead.data.some(
+    (u) => u.email.trim().toLowerCase() === normalizedEmail
+  )
+  if (duplicateUserEmail) {
+    return {
+      ok: false,
+      error: `Another user account already uses email "${email.trim()}".`,
+    }
   }
 
   const newDoctor = {
@@ -343,22 +355,34 @@ export function updateDoctor(doctorId, updates, customStorage, now = new Date())
     return { ok: false, error: `Another doctor already uses email "${merged.email}".` }
   }
 
-  const emailChanged =
-    merged.email.toLowerCase() !== existing.email.trim().toLowerCase()
+  const usersRead = readEntityCollectionResult(STORAGE_KEYS.USERS, [], customStorage)
+  if (!usersRead.ok) {
+    return { ok: false, error: usersRead.error }
+  }
+
+  const prevEmailLower = existing.email.trim().toLowerCase()
+  const newEmailLower = merged.email.toLowerCase()
+  const emailChanged = newEmailLower !== prevEmailLower
+  const linkedUser =
+    usersRead.data.find(
+      (u) => String(u.role).toLowerCase() === 'doctor' && u.doctorId === doctorId
+    ) ??
+    usersRead.data.find(
+      (u) =>
+        String(u.role).toLowerCase() === 'doctor' &&
+        !u.doctorId &&
+        u.email.trim().toLowerCase() === prevEmailLower
+    ) ??
+    null
+  const linkedUserNeedsSync = Boolean(
+    linkedUser &&
+      (linkedUser.email.trim().toLowerCase() !== newEmailLower || !linkedUser.doctorId)
+  )
+
   let nextUsers
   let previousLinkedUser = null
 
-  if (emailChanged) {
-    const usersRead = readEntityCollectionResult(STORAGE_KEYS.USERS, [], customStorage)
-    if (!usersRead.ok) {
-      return { ok: false, error: usersRead.error }
-    }
-
-    const prevEmailLower = existing.email.trim().toLowerCase()
-    const newEmailLower = merged.email.toLowerCase()
-    const linkedUser =
-      usersRead.data.find((u) => u.email.trim().toLowerCase() === prevEmailLower) ?? null
-
+  if (emailChanged || linkedUserNeedsSync) {
     const userEmailConflict = usersRead.data.some(
       (u) =>
         u.id !== linkedUser?.id && u.email.trim().toLowerCase() === newEmailLower
@@ -370,10 +394,12 @@ export function updateDoctor(doctorId, updates, customStorage, now = new Date())
       }
     }
 
-    if (linkedUser) {
+    if (linkedUser && linkedUserNeedsSync) {
       previousLinkedUser = { ...linkedUser }
       nextUsers = usersRead.data.map((u) =>
-        u.id === linkedUser.id ? { ...u, email: merged.email } : u
+        u.id === linkedUser.id
+          ? { ...u, email: merged.email, doctorId }
+          : u
       )
       const userWrite = saveEntityCollection(STORAGE_KEYS.USERS, nextUsers, customStorage)
       if (!userWrite.ok) {
@@ -401,6 +427,7 @@ export function updateDoctor(doctorId, updates, customStorage, now = new Date())
           error: partialMessage,
           warning: partialMessage,
           rollbackError: currentUsersRead.error,
+          users: nextUsers,
         }
       }
       const restoredUsers = currentUsersRead.data.map((u) =>

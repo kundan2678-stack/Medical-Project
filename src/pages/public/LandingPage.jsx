@@ -185,7 +185,7 @@ function LandingPage({ onNavigateLogin }) {
               </div>
 
               <p className="rounded-control border border-border bg-background px-3.5 py-2.5 text-xs text-text-muted">
-                <strong className="font-semibold text-navy">Phase 1 Demo Note:</strong>{' '}
+                <strong className="font-semibold text-navy">Demo Notice:</strong>{' '}
                 Both actions open the Demo Role Selector (<code className="font-mono">/login</code>).
                 All clinic records use fictional browser-local data.
               </p>
@@ -306,7 +306,7 @@ function LandingPage({ onNavigateLogin }) {
                 </h2>
                 <p className="mt-1.5 max-w-2xl text-sm text-text-muted">
                   Preview our sample clinic roster below. Full search, specialty filters, and
-                  booking launch in Phase 2 after selecting the Patient demo role.
+                  slot booking are available after selecting the Patient demo role.
                 </p>
               </div>
               <Button variant="outline" size="sm" onClick={handleDemoAction}>
@@ -466,7 +466,7 @@ function LandingPage({ onNavigateLogin }) {
       <Modal
         isOpen={demoModalOpen}
         onClose={() => setDemoModalOpen(false)}
-        title="Demo Login Arrives in Day 4"
+        title="Demo Role Login"
         footer={
           <>
             <Button variant="outline" onClick={() => setDemoModalOpen(false)}>
@@ -483,13 +483,9 @@ function LandingPage({ onNavigateLogin }) {
         }
       >
         <p className="leading-relaxed text-text-muted">
-          You are previewing <strong className="text-navy">Task 3 (Day 3)</strong>—the
-          responsive public Landing Page. On <strong className="text-navy">Day 4</strong>,
-          we will wire <code className="font-mono text-xs text-navy">react-router-dom</code>{' '}
-          so <strong>Book Appointment</strong>, <strong>Find Doctors</strong>, and{' '}
-          <strong>Demo Login</strong> navigate directly to{' '}
-          <code className="font-mono text-xs text-navy">/login</code> for fictional role
-          selection (Patient, Doctor, Receptionist, Admin).
+          Use the Demo Role Selector (<code className="font-mono text-xs text-navy">/login</code>)
+          to explore Patient, Doctor, Receptionist, and Clinic Admin workflows with
+          fictional browser-local data.
         </p>
       </Modal>
     </div>

@@ -1,22 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'textarea:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(', ')
-
-function getFocusableElements(container) {
-  if (!container) return []
-  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
-    (el) => el instanceof HTMLElement && el.getClientRects().length > 0
-  )
-}
+import { focusInitialElement, handleFocusTrapTabKey } from '../../utils/focusTrap'
 
 /**
  * Accessible modal dialog rendered in a portal with focus trap, inert background,
@@ -52,12 +37,7 @@ function Modal({ isOpen, onClose, title, children, footer = null }) {
     })
     document.body.style.overflow = 'hidden'
 
-    const focusableOnOpen = getFocusableElements(dialogRef.current)
-    if (focusableOnOpen.length > 0) {
-      focusableOnOpen[0].focus()
-    } else {
-      dialogRef.current?.focus()
-    }
+    focusInitialElement(dialogRef.current)
 
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
@@ -65,29 +45,7 @@ function Modal({ isOpen, onClose, title, children, footer = null }) {
         onCloseRef.current?.()
         return
       }
-
-      if (event.key !== 'Tab') return
-
-      const focusable = getFocusableElements(dialogRef.current)
-      if (focusable.length === 0) {
-        event.preventDefault()
-        dialogRef.current?.focus()
-        return
-      }
-
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      const active = document.activeElement
-
-      if (event.shiftKey) {
-        if (active === first || active === dialogRef.current || !dialogRef.current?.contains(active)) {
-          event.preventDefault()
-          last.focus()
-        }
-      } else if (active === last || !dialogRef.current?.contains(active)) {
-        event.preventDefault()
-        first.focus()
-      }
+      handleFocusTrapTabKey(event, dialogRef.current)
     }
 
     document.addEventListener('keydown', handleKeyDown)

@@ -265,6 +265,20 @@ test('doctorService Admin CRUD: create/edit, email uniqueness, non-destructive d
   assert.equal(getDoctors(mock).length, 5)
 
   // Updating doctor email syncs linked user in mediqueue:v1:users and preserves lookup
+  const conflictWithAdminCreate = createDoctor(
+    {
+      name: 'Dr. Duplicate Admin',
+      email: 'jordan.brooks@demo.mediqueue.local',
+      specialty: 'General Medicine',
+      experience: 5,
+      consultationFee: 60,
+      departmentId: 'dept-1',
+    },
+    mock,
+    fixedNow
+  )
+  assert.equal(conflictWithAdminCreate.ok, false)
+
   const conflictWithAdmin = updateDoctor(
     'doc-1',
     { email: 'jordan.brooks@demo.mediqueue.local' },
@@ -272,6 +286,14 @@ test('doctorService Admin CRUD: create/edit, email uniqueness, non-destructive d
     fixedNow
   )
   assert.equal(conflictWithAdmin.ok, false)
+
+  const conflictWithPatientUnlinked = updateDoctor(
+    'doc-3',
+    { email: 'priya.nair@demo.mediqueue.local' },
+    mock,
+    fixedNow
+  )
+  assert.equal(conflictWithPatientUnlinked.ok, false)
 
   const syncEmailRes = updateDoctor(
     'doc-1',
@@ -283,8 +305,9 @@ test('doctorService Admin CRUD: create/edit, email uniqueness, non-destructive d
   assert.equal(syncEmailRes.data.email, 'aarav.new@demo.mediqueue.local')
   const syncedUser = syncEmailRes.users.find((u) => u.id === 'user-doctor-1')
   assert.equal(syncedUser?.email, 'aarav.new@demo.mediqueue.local')
+  assert.equal(syncedUser?.doctorId, 'doc-1')
   assert.equal(
-    getDoctors(mock).find((d) => d.email === syncedUser.email)?.id,
+    getDoctors(mock).find((d) => d.id === syncedUser.doctorId)?.id,
     'doc-1'
   )
 
@@ -310,5 +333,92 @@ test('doctorService Admin CRUD: create/edit, email uniqueness, non-destructive d
   assert.equal(
     JSON.parse(mock.getItem(STORAGE_KEYS.USERS)).find((u) => u.id === 'user-doctor-1')?.email,
     'aarav.new@demo.mediqueue.local'
+  )
+
+  // If doctors write AND rollback write both fail, retry recovers cleanly via doctorId
+  let userWriteAttempts = 0
+  const failDoctorsAndRollbackWriteStorage = {
+    getItem: (k) => mock.getItem(k),
+    setItem: (k, v) => {
+      if (k === STORAGE_KEYS.DOCTORS) {
+        const e = new Error('Quota')
+        e.name = 'QuotaExceededError'
+        throw e
+      }
+      if (k === STORAGE_KEYS.USERS) {
+        userWriteAttempts += 1
+        if (userWriteAttempts === 2) {
+          const e = new Error('RollbackQuota')
+          e.name = 'QuotaExceededError'
+          throw e
+        }
+      }
+      mock.setItem(k, v)
+    },
+  }
+  const partialRetryPrep = updateDoctor(
+    'doc-1',
+    { email: 'retry.recover@demo.mediqueue.local' },
+    failDoctorsAndRollbackWriteStorage,
+    fixedNow
+  )
+  assert.equal(partialRetryPrep.ok, false)
+  assert.equal(partialRetryPrep.partialWrite, true)
+  assert.ok(partialRetryPrep.rollbackError)
+  assert.equal(
+    partialRetryPrep.users.find((u) => u.id === 'user-doctor-1')?.email,
+    'retry.recover@demo.mediqueue.local'
+  )
+
+  const retryRecovery = updateDoctor(
+    'doc-1',
+    { email: 'retry.recover@demo.mediqueue.local' },
+    mock,
+    fixedNow
+  )
+  assert.equal(retryRecovery.ok, true)
+  assert.equal(retryRecovery.data.email, 'retry.recover@demo.mediqueue.local')
+  assert.equal(
+    JSON.parse(mock.getItem(STORAGE_KEYS.USERS)).find((u) => u.id === 'user-doctor-1')?.email,
+    'retry.recover@demo.mediqueue.local'
+  )
+
+  // If doctors write fails AND rollback read fails, return partialWrite with users: nextUsers
+  let userReadsAfterFirstWrite = 0
+  let usersWrittenBeforeRollback = false
+  const failRollbackReadStorage = {
+    getItem: (k) => {
+      if (k === STORAGE_KEYS.USERS && usersWrittenBeforeRollback) {
+        userReadsAfterFirstWrite += 1
+        if (userReadsAfterFirstWrite >= 1) {
+          return '{corrupted-json'
+        }
+      }
+      return mock.getItem(k)
+    },
+    setItem: (k, v) => {
+      if (k === STORAGE_KEYS.USERS) {
+        usersWrittenBeforeRollback = true
+      }
+      if (k === STORAGE_KEYS.DOCTORS) {
+        const e = new Error('Quota')
+        e.name = 'QuotaExceededError'
+        throw e
+      }
+      mock.setItem(k, v)
+    },
+  }
+  const rollbackReadFailRes = updateDoctor(
+    'doc-1',
+    { email: 'rollback.readfail@demo.mediqueue.local' },
+    failRollbackReadStorage,
+    fixedNow
+  )
+  assert.equal(rollbackReadFailRes.ok, false)
+  assert.equal(rollbackReadFailRes.partialWrite, true)
+  assert.ok(rollbackReadFailRes.rollbackError)
+  assert.equal(
+    rollbackReadFailRes.users?.find((u) => u.id === 'user-doctor-1')?.email,
+    'rollback.readfail@demo.mediqueue.local'
   )
 })

@@ -65,8 +65,15 @@ export function AppProvider({ children }) {
   }, [appData.patients, currentUser])
 
   const currentDoctor = useMemo(() => {
-    if (!currentUser || currentUser.role !== 'doctor') return null
-    return appData.doctors.find((doctor) => doctor.email === currentUser.email) ?? null
+    if (!currentUser || String(currentUser.role).toLowerCase() !== 'doctor') return null
+    if (currentUser.doctorId) {
+      return appData.doctors.find((doctor) => doctor.id === currentUser.doctorId) ?? null
+    }
+    return (
+      appData.doctors.find(
+        (doctor) => doctor.email.toLowerCase() === currentUser.email.toLowerCase()
+      ) ?? null
+    )
   }, [appData.doctors, currentUser])
 
   const applyMutationResult = useCallback((result) => {

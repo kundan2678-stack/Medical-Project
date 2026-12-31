@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import useLocalStorage from '../../hooks/useLocalStorage'
+import { focusInitialElement, handleFocusTrapTabKey } from '../../utils/focusTrap'
 import { Button, Modal } from '../common'
 
 const ROLE_NAV_ITEMS = {
@@ -77,16 +78,42 @@ function AppShell({ title, children }) {
   )
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [resetModalOpen, setResetModalOpen] = useState(false)
+  const mobileDrawerRef = useRef(null)
+  const mobileMenuTriggerRef = useRef(null)
 
   useEffect(() => {
     if (!mobileDrawerOpen) return undefined
+
+    const triggerElement = mobileMenuTriggerRef.current
+    const previousActiveElement =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : triggerElement
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    focusInitialElement(mobileDrawerRef.current)
+
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
+        event.preventDefault()
         setMobileDrawerOpen(false)
+        return
+      }
+      handleFocusTrapTabKey(event, mobileDrawerRef.current)
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.body.style.overflow = previousOverflow
+      const restoreTarget =
+        previousActiveElement && previousActiveElement.isConnected
+          ? previousActiveElement
+          : triggerElement
+      if (restoreTarget && restoreTarget.isConnected) {
+        restoreTarget.focus()
       }
     }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
   }, [mobileDrawerOpen])
 
   const role = currentUser?.role ?? 'patient'
@@ -244,7 +271,14 @@ function AppShell({ title, children }) {
             className="fixed inset-0 bg-navy/60"
             onClick={() => setMobileDrawerOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-navy text-slate-100 shadow-xl">
+          <aside
+            ref={mobileDrawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation menu"
+            tabIndex={-1}
+            className="relative z-10 flex w-72 max-w-[85vw] flex-col bg-navy text-slate-100 shadow-xl focus:outline-none"
+          >
             <div className="flex items-center justify-between border-b border-slate-800 px-4 py-4">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-white">
@@ -263,6 +297,13 @@ function AppShell({ title, children }) {
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
+
+            {currentUser && (
+              <div className="border-b border-slate-800 px-4 py-3 text-xs">
+                <p className="truncate font-semibold text-white">{currentUser.name}</p>
+                <p className="mt-0.5 text-secondary font-medium">{roleLabel} (Demo)</p>
+              </div>
+            )}
 
             {renderNavList(false)}
 
@@ -297,9 +338,11 @@ function AppShell({ title, children }) {
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
             <div className="flex items-center gap-3 min-w-0">
               <button
+                ref={mobileMenuTriggerRef}
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
                 aria-label="Open navigation menu"
+                aria-expanded={mobileDrawerOpen}
                 className="inline-flex items-center justify-center rounded-control border border-border p-2 text-navy hover:bg-background lg:hidden cursor-pointer"
               >
                 <Menu className="h-5 w-5" aria-hidden="true" />

@@ -1,6 +1,7 @@
 export { default as Button } from './Button'
 export { default as DashboardCard } from './DashboardCard'
 export { default as EmptyState } from './EmptyState'
+export { default as ErrorBoundary } from './ErrorBoundary'
 export { default as FormInput } from './FormInput'
 export { default as Modal } from './Modal'
 export { default as SearchBar } from './SearchBar'
