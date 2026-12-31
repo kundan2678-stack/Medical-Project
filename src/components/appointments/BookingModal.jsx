@@ -12,7 +12,7 @@ function BookingFormBody({ doctor, departmentName, schedules, appointments, onCl
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const handleConfirm = (event) => {
+  const handleConfirm = async (event) => {
     event.preventDefault()
     if (!selectedTime) {
       setError('Please select an open time slot before confirming.')
@@ -20,19 +20,22 @@ function BookingFormBody({ doctor, departmentName, schedules, appointments, onCl
     }
     setSubmitting(true)
     setError('')
-    const result = bookAppointment({
-      doctorId: doctor.id,
-      date: selectedDate,
-      time: selectedTime,
-    })
-    setSubmitting(false)
+    try {
+      const result = await bookAppointment({
+        doctorId: doctor.id,
+        date: selectedDate,
+        time: selectedTime,
+      })
 
-    if (!result.ok) {
-      setError(result.error)
-      return
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      onBooked?.(result.data)
+      onClose?.()
+    } finally {
+      setSubmitting(false)
     }
-    onBooked?.(result.data)
-    onClose?.()
   }
 
   return (

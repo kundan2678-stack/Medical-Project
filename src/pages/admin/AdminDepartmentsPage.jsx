@@ -25,18 +25,21 @@ function DeleteDepartmentModalBody({
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setDeleting(true)
     setError('')
-    const result = deleteDepartment(department.id)
-    setDeleting(false)
+    try {
+      const result = await deleteDepartment(department.id)
 
-    if (!result.ok) {
-      setError(result.error)
-      return
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      onDeleted?.(department)
+      onClose?.()
+    } finally {
+      setDeleting(false)
     }
-    onDeleted?.(department)
-    onClose?.()
   }
 
   return (
@@ -87,6 +90,7 @@ function AdminDepartmentsPage() {
   } = useApp()
 
   const [feedback, setFeedback] = useState(null)
+  const [togglingId, setTogglingId] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editingDept, setEditingDept] = useState(null)
   const [deletingDept, setDeletingDept] = useState(null)
@@ -105,22 +109,27 @@ function AdminDepartmentsPage() {
     return map
   }, [departments, doctors, appointments])
 
-  const handleToggleActive = (dept) => {
-    const result = updateDepartment(dept.id, {
-      name: dept.name,
-      description: dept.description,
-      isActive: !dept.isActive,
-    })
-    if (!result.ok) {
-      setFeedback({ type: 'error', text: result.error })
-      return
+  const handleToggleActive = async (dept) => {
+    setTogglingId(dept.id)
+    try {
+      const result = await updateDepartment(dept.id, {
+        name: dept.name,
+        description: dept.description,
+        isActive: !dept.isActive,
+      })
+      if (!result.ok) {
+        setFeedback({ type: 'error', text: result.error })
+        return
+      }
+      setFeedback({
+        type: result.warning ? 'warning' : 'success',
+        text:
+          result.warning ??
+          `${dept.name} marked ${result.data.isActive ? 'Active' : 'Inactive'}.`,
+      })
+    } finally {
+      setTogglingId(null)
     }
-    setFeedback({
-      type: result.warning ? 'warning' : 'success',
-      text:
-        result.warning ??
-        `${dept.name} marked ${result.data.isActive ? 'Active' : 'Inactive'}.`,
-    })
   }
 
   return (
@@ -233,6 +242,7 @@ function AdminDepartmentsPage() {
                   <Button
                     variant="outline"
                     size="sm"
+                    loading={togglingId === dept.id}
                     onClick={() => handleToggleActive(dept)}
                   >
                     <Power className="h-3.5 w-3.5" aria-hidden="true" />

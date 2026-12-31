@@ -39,7 +39,7 @@ function WalkInRegistrationPage() {
     return closed
   }, [schedules, todayIso])
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     setFormError('')
     setCreatedResult(null)
@@ -51,19 +51,22 @@ function WalkInRegistrationPage() {
     }
 
     setSubmitting(true)
-    const result = registerWalkIn({ name, age, phone, gender, doctorId })
-    setSubmitting(false)
+    try {
+      const result = await registerWalkIn({ name, age, phone, gender, doctorId })
 
-    if (!result.ok) {
-      setFormError(result.error)
-      return
+      if (!result.ok) {
+        setFormError(result.error)
+        return
+      }
+
+      setCreatedResult(result.data)
+      setName('')
+      setAge('')
+      setPhone('')
+      setDoctorId('')
+    } finally {
+      setSubmitting(false)
     }
-
-    setCreatedResult(result.data)
-    setName('')
-    setAge('')
-    setPhone('')
-    setDoctorId('')
   }
 
   return (

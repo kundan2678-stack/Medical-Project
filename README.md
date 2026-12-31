@@ -1,8 +1,8 @@
 # MediQueue — Smart Clinic Appointment & Queue Management System
 
-MediQueue is a frontend-first, pure JavaScript healthcare clinic management web application built with **React**, **Vite**, **Tailwind CSS v4**, and browser **LocalStorage**. It digitizes outpatient appointment scheduling, live waiting-room queue tokens, doctor availability management, and clinic operations across four role-tailored interfaces.
+MediQueue is a pure JavaScript healthcare clinic management web application built with **React**, **Vite**, **Tailwind CSS v4**, and an **Express + MongoDB (Mongoose)** REST backend. It digitizes outpatient appointment scheduling, live waiting-room queue tokens, doctor availability management, and clinic operations across four role-tailored interfaces.
 
-> **Demo Notice:** MediQueue uses **fictional demonstration data only** persisted locally in your browser under `mediqueue:v1:*` keys. Role selection on `/login` is client-side demo switching—not production authentication, not cross-device synchronization, and not for real patient records or medical diagnosis.
+> **Demo Notice:** MediQueue uses **fictional demonstration data only** seeded into MongoDB (`users`, `departments`, `doctors`, `patients`, `appointments`, `queueTokens`, `notifications`). Only the selected demo user ID (`mediqueue:v1:current_user_id`) is stored locally in your browser so page refreshes stay signed into your active role. Role selection on `/login` is not production authentication.
 
 ---
 
@@ -32,13 +32,14 @@ MediQueue is a frontend-first, pure JavaScript healthcare clinic management web 
 ## Tech Stack & Architecture
 
 - **Frontend:** React 19 (JavaScript ES6+, zero TypeScript), Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), React Router (`react-router-dom`), `lucide-react`, `date-fns`.
-- **State & Persistence:**
-  - `src/context/AppContext.jsx` manages global state and hydrates synchronously from `src/services/storageService.js`.
-  - All domain reads/writes pass through `src/services/` (`storageService.js`, `doctorService.js`, `patientService.js`, `departmentService.js`, `appointmentService.js`, `queueService.js`).
-  - `readEntityCollectionResult` + per-record rollback helpers ensure failed or partial writes never wipe existing collections.
-  - `src/hooks/useLocalStorage.js` is isolated strictly to UI preferences (`mediqueue:ui:sidebar_collapsed`).
-- **Pure Business Rules (`src/utils/`):** `appointmentRules.js`, `queueRules.js`, `analyticsRules.js`, `validation.js`, and `dateHelpers.js`.
-- **Testing & Linting:** Zero-install Node built-in `node --test` unit/integration suites (`tests/*.test.mjs`) and `oxlint`.
+- **Backend API & Database:** Express 5 (`server/app.js`, `server/routes/*`), Mongoose 9 (`server/models/*`), CORS, `dotenv`, with idempotent seeding and demo reset (`server/seed/seedDatabase.js`).
+- **Frontend State & API Wiring:**
+  - `vite.config.js` proxies `/api/*` requests during local development to `http://localhost:5000` (configurable via `VITE_API_TARGET`).
+  - `src/services/apiClient.js` and `src/services/apiService.js` communicate with `/api/*` using `VITE_API_BASE_URL` (defaulting to `""` locally to use the Vite proxy).
+  - `src/context/AppContext.jsx` hydrates asynchronously from `GET /api/bootstrap`, refreshes cleanly after every `/api/*` mutation, exposes loading + Retry recovery states if the backend is offline, and keeps only `mediqueue:v1:current_user_id` locally for demo-role continuity.
+  - `src/services/storageService.js` and legacy sync helpers remain intact for offline unit test coverage alongside `src/hooks/useLocalStorage.js` (`mediqueue:ui:sidebar_collapsed`).
+- **Pure Business Rules (`src/utils/`):** Shared by both React UI and Express routes: `appointmentRules.js`, `queueRules.js`, `analyticsRules.js`, `validation.js`, and `dateHelpers.js`.
+- **Testing & Linting:** Zero-install Node built-in `node --test` suites (`tests/*.test.mjs`) and `oxlint`.
 
 ---
 
@@ -85,22 +86,37 @@ medical/
 
 ## Local Setup & Commands
 
+1. Copy `.env.example` to `.env` (gitignored) and configure your MongoDB URI (`MONGODB_URI`), `PORT=5000`, and `CORS_ORIGIN=http://localhost:5173`.
+2. Start the backend and frontend in separate terminals:
+
 ```powershell
 # Install dependencies (Node.js 20.19+ or 22.12+ required by Vite 8)
 npm install
 
-# Start Vite development server
-npm run dev
+# Terminal 1: Start Express + MongoDB API server (http://localhost:5000)
+npm run server:dev
 
-# Run all automated unit & service tests (Node built-in test runner)
+# Terminal 2: Start Vite frontend dev server (http://localhost:5173, proxies /api -> :5000)
+npm run dev
+```
+
+Additional commands:
+
+```powershell
+# Run Express backend without file watch
+npm run server
+
+# Run all automated unit, backend smoke, and API client tests
 npm test
 
-# Lint with oxlint
+# Lint all frontend, backend, and test files with oxlint
 npm run lint
 
-# Build production bundle into dist/
+# Build production frontend bundle into dist/
 npm run build
 ```
+
+For separated deployments (for example frontend on Vercel/Netlify and Express backend on Render/Railway), set `VITE_API_BASE_URL` at frontend build time to your deployed API origin (never put `MONGODB_URI` in any `VITE_*` variable), and configure `CORS_ORIGIN` on the Express server to allow your frontend origin.
 
 ---
 

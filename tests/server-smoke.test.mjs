@@ -4,6 +4,11 @@ import test from 'node:test'
 import { createApp, parseCorsOrigins } from '../server/app.js'
 import { getDbConnectionState, resolveMongoUri } from '../server/config/db.js'
 import { buildSeedDocuments } from '../server/seed/seedDatabase.js'
+import { ApiError, apiRequest, normalizeApiBaseUrl } from '../src/services/apiClient.js'
+import {
+  deriveSchedulesFromDoctors,
+  normalizeBootstrapPayload,
+} from '../src/services/apiService.js'
 
 async function startTestServer() {
   const app = createApp()
@@ -165,4 +170,88 @@ test('server HTTP smoke: health, 404 middleware, malformed JSON, and route input
 
   const badAnalyticsRes = await fetch(`${baseUrl}/api/analytics?range=yearly`)
   assert.equal(badAnalyticsRes.status, 400)
+})
+
+test('frontend apiClient & apiService: envelope parsing, network errors, and schedule flattening', async () => {
+  assert.equal(normalizeApiBaseUrl('https://api.example.com///'), 'https://api.example.com')
+  assert.equal(normalizeApiBaseUrl(undefined), '')
+
+  const okPayload = await apiRequest('/api/health', {
+    baseUrl: 'https://api.example.com/',
+    fetchImpl: async (url) => {
+      assert.equal(url, 'https://api.example.com/api/health')
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: async () => ({ ok: true, data: { status: 'ok' } }),
+      }
+    },
+  })
+  assert.equal(okPayload.data.status, 'ok')
+
+  await assert.rejects(
+    () =>
+      apiRequest('/api/appointments', {
+        method: 'POST',
+        body: { patientId: 'pat-1' },
+        fetchImpl: async () => ({
+          ok: false,
+          status: 409,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            ok: false,
+            error: 'Doctor already booked at this slot.',
+            code: 'BOOKING_CONFLICT',
+          }),
+        }),
+      }),
+    (err) =>
+      err instanceof ApiError &&
+      err.status === 409 &&
+      err.code === 'BOOKING_CONFLICT' &&
+      err.isNetworkError === false &&
+      err.message.includes('already booked')
+  )
+
+  await assert.rejects(
+    () =>
+      apiRequest('/api/bootstrap', {
+        fetchImpl: async () => {
+          throw new TypeError('Failed to fetch')
+        },
+      }),
+    (err) =>
+      err instanceof ApiError &&
+      err.code === 'NETWORK_ERROR' &&
+      err.isNetworkError === true
+  )
+
+  await assert.rejects(
+    () =>
+      apiRequest('/api/bootstrap', {
+        fetchImpl: async () => ({
+          ok: false,
+          status: 502,
+          headers: new Headers({ 'content-type': 'text/plain' }),
+          text: async () => 'Bad Gateway',
+        }),
+      }),
+    (err) =>
+      err instanceof ApiError &&
+      err.code === 'API_UNAVAILABLE' &&
+      err.isNetworkError === true
+  )
+
+  const doctors = [
+    {
+      id: 'doc-1',
+      schedules: [{ id: 'sched-1', doctorId: 'doc-1', date: '2026-12-31', availableSlots: [] }],
+    },
+    { id: 'doc-2', schedules: [{ id: 'sched-2', doctorId: 'doc-2', date: '2026-12-31', availableSlots: ['10:00'] }] },
+  ]
+  assert.equal(deriveSchedulesFromDoctors(doctors).length, 2)
+  const normalized = normalizeBootstrapPayload({ doctors })
+  assert.equal(normalized.schedules.length, 2)
+  assert.deepEqual(normalized.schedules[0].availableSlots, [])
 })

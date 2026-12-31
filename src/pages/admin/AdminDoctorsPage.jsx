@@ -25,18 +25,21 @@ function DeleteDoctorModalBody({
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState(false)
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setDeleting(true)
     setError('')
-    const result = deleteDoctor(doctor.id)
-    setDeleting(false)
+    try {
+      const result = await deleteDoctor(doctor.id)
 
-    if (!result.ok) {
-      setError(result.error)
-      return
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      onDeleted?.(doctor)
+      onClose?.()
+    } finally {
+      setDeleting(false)
     }
-    onDeleted?.(doctor)
-    onClose?.()
   }
 
   return (
@@ -90,6 +93,7 @@ function AdminDoctorsPage() {
   const [departmentFilter, setDepartmentFilter] = useState('')
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [feedback, setFeedback] = useState(null)
+  const [togglingId, setTogglingId] = useState(null)
 
   const [formModalOpen, setFormModalOpen] = useState(false)
   const [editingDoctor, setEditingDoctor] = useState(null)
@@ -130,18 +134,23 @@ function AdminDoctorsPage() {
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [doctors, searchQuery, departmentFilter, availabilityFilter])
 
-  const handleToggleAvailability = (doctor) => {
-    const result = updateDoctorAvailability(doctor.id, !doctor.available)
-    if (!result.ok) {
-      setFeedback({ type: 'error', text: result.error })
-      return
+  const handleToggleAvailability = async (doctor) => {
+    setTogglingId(doctor.id)
+    try {
+      const result = await updateDoctorAvailability(doctor.id, !doctor.available)
+      if (!result.ok) {
+        setFeedback({ type: 'error', text: result.error })
+        return
+      }
+      setFeedback({
+        type: result.warning ? 'warning' : 'success',
+        text:
+          result.warning ??
+          `${doctor.name} marked ${result.data.available ? 'Available' : 'Unavailable'}.`,
+      })
+    } finally {
+      setTogglingId(null)
     }
-    setFeedback({
-      type: result.warning ? 'warning' : 'success',
-      text:
-        result.warning ??
-        `${doctor.name} marked ${result.data.available ? 'Available' : 'Unavailable'}.`,
-    })
   }
 
   return (
@@ -307,6 +316,7 @@ function AdminDoctorsPage() {
                           <Button
                             variant="outline"
                             size="sm"
+                            loading={togglingId === doc.id}
                             onClick={() => handleToggleAvailability(doc)}
                           >
                             <Power className="h-3.5 w-3.5" aria-hidden="true" />
@@ -381,6 +391,7 @@ function AdminDoctorsPage() {
                     <Button
                       variant="outline"
                       size="sm"
+                      loading={togglingId === doc.id}
                       onClick={() => handleToggleAvailability(doc)}
                     >
                       {doc.available ? 'Disable' : 'Enable'}

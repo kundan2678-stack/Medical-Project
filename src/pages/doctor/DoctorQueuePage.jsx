@@ -73,15 +73,18 @@ function DoctorQueuePage() {
     [todayTokens]
   )
 
-  const runQueueAction = (actionFn, busyKey, successText) => {
+  const runQueueAction = async (actionFn, busyKey, successText) => {
     setBusyId(busyKey)
-    const result = actionFn()
-    setBusyId(null)
-    if (!result.ok) {
-      setActionMessage({ type: 'error', text: result.error })
-      return
+    try {
+      const result = await actionFn()
+      if (!result.ok) {
+        setActionMessage({ type: 'error', text: result.error })
+        return
+      }
+      setActionMessage({ type: 'success', text: successText(result.data) })
+    } finally {
+      setBusyId(null)
     }
-    setActionMessage({ type: 'success', text: successText(result.data) })
   }
 
   return (

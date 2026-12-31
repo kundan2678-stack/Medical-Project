@@ -9,18 +9,21 @@ function CancelAppointmentBody({ appointment, doctor, onClose, onCancelled }) {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     setSubmitting(true)
     setError('')
-    const result = cancelAppointment(appointment.id)
-    setSubmitting(false)
+    try {
+      const result = await cancelAppointment(appointment.id)
 
-    if (!result.ok) {
-      setError(result.error)
-      return
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      onCancelled?.(result.data)
+      onClose?.()
+    } finally {
+      setSubmitting(false)
     }
-    onCancelled?.(result.data)
-    onClose?.()
   }
 
   return (

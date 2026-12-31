@@ -1,54 +1,135 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  cancelAppointment as cancelStoredAppointment,
-  createAppointment as createStoredAppointment,
-  rescheduleAppointment as rescheduleStoredAppointment,
-} from '../services/appointmentService'
-import {
-  createDepartment as createStoredDepartment,
-  deleteDepartment as deleteStoredDepartment,
-  updateDepartment as updateStoredDepartment,
-} from '../services/departmentService'
-import {
-  createDoctor as createStoredDoctor,
-  deleteDoctor as deleteStoredDoctor,
-  saveDoctorSchedule as saveStoredDoctorSchedule,
-  updateDoctor as updateStoredDoctor,
-  updateDoctorAvailability as updateStoredDoctorAvailability,
-} from '../services/doctorService'
-import {
-  callNextPatient as callNextStoredPatient,
-  cancelQueueEntry as cancelStoredQueueEntry,
-  checkInAppointment as checkInStoredAppointment,
-  completeConsultation as completeStoredConsultation,
-  registerWalkIn as registerStoredWalkIn,
-  startConsultation as startStoredConsultation,
-} from '../services/queueService'
-import {
-  initializeStorage,
-  resetDemoData as resetStoredDemoData,
-  setCurrentUserId,
-} from '../services/storageService'
+  callNextPatientApi,
+  cancelAppointmentApi,
+  checkInAppointmentApi,
+  createAppointmentApi,
+  createDepartmentApi,
+  createDoctorApi,
+  deleteDepartmentApi,
+  deleteDoctorApi,
+  fetchBootstrapApi,
+  markAllNotificationsReadApi,
+  markNotificationReadApi,
+  persistSessionUserId,
+  registerWalkInApi,
+  rescheduleAppointmentApi,
+  resetDemoApi,
+  saveDoctorScheduleApi,
+  updateDepartmentApi,
+  updateDoctorApi,
+  updateDoctorAvailabilityApi,
+  updateQueueTokenStatusApi,
+} from '../services/apiService'
+import { getCurrentUserId } from '../services/storageService'
 import { AppContext } from './useApp'
 
-function buildInitialState() {
-  const initialized = initializeStorage()
+function buildEmptyAppData() {
   return {
-    appData: initialized.data,
-    storageWarning: initialized.warning,
-    storageError: initialized.error,
+    currentUserId: getCurrentUserId(),
+    users: [],
+    patients: [],
+    doctors: [],
+    departments: [],
+    schedules: [],
+    appointments: [],
+    queueTokens: [],
+    notifications: [],
   }
 }
 
 /**
- * Global application state provider hydrated synchronously from `storageService.js`.
+ * Global application state provider hydrated asynchronously from `/api/bootstrap`.
+ * Persists only the selected demo role ID (`mediqueue:v1:current_user_id`) locally.
  */
 export function AppProvider({ children }) {
-  const [initial] = useState(buildInitialState)
-  const [appData, setAppData] = useState(initial.appData)
-  const [storageWarning, setStorageWarning] = useState(initial.storageWarning)
-  const [storageError, setStorageError] = useState(initial.storageError)
+  const [appData, setAppData] = useState(buildEmptyAppData)
+  const [isLoading, setIsLoading] = useState(true)
+  const [storageWarning, setStorageWarning] = useState(null)
+  const [storageError, setStorageError] = useState(null)
   const [resetMessage, setResetMessage] = useState(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  const loadBootstrap = useCallback(async ({ signal } = {}) => {
+    const result = await fetchBootstrapApi({ signal })
+    if (!mountedRef.current || result.aborted) {
+      return result
+    }
+
+    if (!result.ok) {
+      setStorageError(result.error)
+      setIsLoading(false)
+      return result
+    }
+
+    setAppData(result.data)
+    setStorageError(null)
+    setIsLoading(false)
+    return result
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void (async () => {
+      const result = await fetchBootstrapApi({ signal: controller.signal })
+      if (!mountedRef.current || result.aborted) {
+        return
+      }
+      if (!result.ok) {
+        setStorageError(result.error)
+        setIsLoading(false)
+        return
+      }
+      setAppData(result.data)
+      setStorageError(null)
+      setIsLoading(false)
+    })()
+    return () => controller.abort()
+  }, [])
+
+  const retryBootstrap = useCallback(() => {
+    setIsLoading(true)
+    return loadBootstrap()
+  }, [loadBootstrap])
+
+  const runMutation = useCallback(
+    async (apiCallFn) => {
+      const result = await apiCallFn()
+      if (!mountedRef.current) return result
+
+      if (!result.ok) {
+        if (result.isNetworkError || result.code === 'PARTIAL_WRITE') {
+          setStorageError(result.error)
+        }
+        return result
+      }
+
+      const syncResult = await loadBootstrap()
+      if (!mountedRef.current) return result
+
+      if (!syncResult.ok) {
+        setStorageWarning(
+          result.warning ??
+            `Change saved, but refreshing latest state failed: ${syncResult.error}`
+        )
+      } else {
+        setStorageError(null)
+        if (result.warning) {
+          setStorageWarning(result.warning)
+        }
+      }
+
+      return result
+    },
+    [loadBootstrap]
+  )
 
   const currentUser = useMemo(() => {
     if (!appData.currentUserId) return null
@@ -76,53 +157,16 @@ export function AppProvider({ children }) {
     )
   }, [appData.doctors, currentUser])
 
-  const applyMutationResult = useCallback((result) => {
-    if (!result.ok) {
-      if (result.partialWrite) {
-        setAppData((prev) => ({
-          ...prev,
-          ...(Array.isArray(result.users) ? { users: result.users } : {}),
-          ...(Array.isArray(result.patients) ? { patients: result.patients } : {}),
-          ...(Array.isArray(result.queueTokens) ? { queueTokens: result.queueTokens } : {}),
-          ...(Array.isArray(result.appointments)
-            ? { appointments: result.appointments }
-            : {}),
-        }))
-        if (result.warning) {
-          setStorageWarning(result.warning)
-        }
-      }
-      return result
-    }
-
-    setAppData((prev) => ({
-      ...prev,
-      ...(Array.isArray(result.users) ? { users: result.users } : {}),
-      ...(Array.isArray(result.doctors) ? { doctors: result.doctors } : {}),
-      ...(Array.isArray(result.departments) ? { departments: result.departments } : {}),
-      ...(Array.isArray(result.schedules) ? { schedules: result.schedules } : {}),
-      ...(Array.isArray(result.patients) ? { patients: result.patients } : {}),
-      ...(Array.isArray(result.appointments) ? { appointments: result.appointments } : {}),
-      ...(Array.isArray(result.queueTokens) ? { queueTokens: result.queueTokens } : {}),
-      ...(Array.isArray(result.notifications) ? { notifications: result.notifications } : {}),
-    }))
-    setStorageError(null)
-    if (result.warning) {
-      setStorageWarning(result.warning)
-    }
-    return result
-  }, [])
-
   const bookAppointment = useCallback(
-    ({ doctorId, date, time }) => {
+    async ({ doctorId, date, time }) => {
       if (!currentPatient) {
         return {
           ok: false,
           error: 'No patient profile is linked to the active demo user.',
         }
       }
-      return applyMutationResult(
-        createStoredAppointment({
+      return runMutation(() =>
+        createAppointmentApi({
           patientId: currentPatient.id,
           doctorId,
           date,
@@ -130,91 +174,134 @@ export function AppProvider({ children }) {
         })
       )
     },
-    [applyMutationResult, currentPatient]
+    [runMutation, currentPatient]
   )
 
   const cancelAppointment = useCallback(
-    (appointmentId) => applyMutationResult(cancelStoredAppointment(appointmentId)),
-    [applyMutationResult]
+    (appointmentId) => runMutation(() => cancelAppointmentApi(appointmentId)),
+    [runMutation]
   )
 
   const rescheduleAppointment = useCallback(
     (appointmentId, { date, time }) =>
-      applyMutationResult(rescheduleStoredAppointment(appointmentId, { date, time })),
-    [applyMutationResult]
+      runMutation(() => rescheduleAppointmentApi(appointmentId, { date, time })),
+    [runMutation]
   )
 
   const updateDoctorAvailability = useCallback(
     (doctorId, available) =>
-      applyMutationResult(updateStoredDoctorAvailability(doctorId, available)),
-    [applyMutationResult]
+      runMutation(() => updateDoctorAvailabilityApi(doctorId, available)),
+    [runMutation]
   )
 
   const saveDoctorSchedule = useCallback(
     ({ doctorId, date, availableSlots }) =>
-      applyMutationResult(saveStoredDoctorSchedule({ doctorId, date, availableSlots })),
-    [applyMutationResult]
+      runMutation(() => saveDoctorScheduleApi({ doctorId, date, availableSlots })),
+    [runMutation]
   )
 
   const checkInAppointment = useCallback(
-    (appointmentId) => applyMutationResult(checkInStoredAppointment(appointmentId)),
-    [applyMutationResult]
+    (appointmentId) => runMutation(() => checkInAppointmentApi(appointmentId)),
+    [runMutation]
   )
 
   const registerWalkIn = useCallback(
-    (walkInData) => applyMutationResult(registerStoredWalkIn(walkInData)),
-    [applyMutationResult]
+    (walkInData) => runMutation(() => registerWalkInApi(walkInData)),
+    [runMutation]
   )
 
   const callNextPatient = useCallback(
     (doctorId, queueDate) =>
-      applyMutationResult(callNextStoredPatient(doctorId, queueDate)),
-    [applyMutationResult]
+      runMutation(() => callNextPatientApi(doctorId, queueDate)),
+    [runMutation]
+  )
+
+  const findTokenIdForAppointment = useCallback(
+    (appointmentId) => {
+      const appt = appData.appointments.find((item) => item.id === appointmentId)
+      if (appt?.tokenId) return appt.tokenId
+      const matchedToken = appData.queueTokens.find(
+        (token) => token.appointmentId === appointmentId && token.status !== 'CANCELLED'
+      )
+      return matchedToken?.id ?? null
+    },
+    [appData.appointments, appData.queueTokens]
+  )
+
+  const transitionByAppointment = useCallback(
+    async (appointmentId, status) => {
+      const tokenId = findTokenIdForAppointment(appointmentId)
+      if (!tokenId) {
+        return {
+          ok: false,
+          error: 'No active queue token is linked to this appointment.',
+        }
+      }
+      return runMutation(() => updateQueueTokenStatusApi(tokenId, status))
+    },
+    [findTokenIdForAppointment, runMutation]
   )
 
   const startConsultation = useCallback(
-    (appointmentId) => applyMutationResult(startStoredConsultation(appointmentId)),
-    [applyMutationResult]
+    (appointmentId) => transitionByAppointment(appointmentId, 'IN_CONSULTATION'),
+    [transitionByAppointment]
   )
 
   const completeConsultation = useCallback(
-    (appointmentId) => applyMutationResult(completeStoredConsultation(appointmentId)),
-    [applyMutationResult]
+    (appointmentId) => transitionByAppointment(appointmentId, 'COMPLETED'),
+    [transitionByAppointment]
   )
 
   const cancelQueueEntry = useCallback(
-    (appointmentId) => applyMutationResult(cancelStoredQueueEntry(appointmentId)),
-    [applyMutationResult]
+    async (appointmentId) => {
+      const appt = appData.appointments.find((item) => item.id === appointmentId)
+      if (appt && appt.status === 'BOOKED' && !appt.tokenId) {
+        return cancelAppointment(appointmentId)
+      }
+      return transitionByAppointment(appointmentId, 'CANCELLED')
+    },
+    [appData.appointments, cancelAppointment, transitionByAppointment]
   )
 
   const createDoctor = useCallback(
-    (doctorData) => applyMutationResult(createStoredDoctor(doctorData)),
-    [applyMutationResult]
+    (doctorData) => runMutation(() => createDoctorApi(doctorData)),
+    [runMutation]
   )
 
   const updateDoctor = useCallback(
-    (doctorId, updates) => applyMutationResult(updateStoredDoctor(doctorId, updates)),
-    [applyMutationResult]
+    (doctorId, updates) => runMutation(() => updateDoctorApi(doctorId, updates)),
+    [runMutation]
   )
 
   const deleteDoctor = useCallback(
-    (doctorId) => applyMutationResult(deleteStoredDoctor(doctorId)),
-    [applyMutationResult]
+    (doctorId) => runMutation(() => deleteDoctorApi(doctorId)),
+    [runMutation]
   )
 
   const createDepartment = useCallback(
-    (deptData) => applyMutationResult(createStoredDepartment(deptData)),
-    [applyMutationResult]
+    (deptData) => runMutation(() => createDepartmentApi(deptData)),
+    [runMutation]
   )
 
   const updateDepartment = useCallback(
-    (deptId, updates) => applyMutationResult(updateStoredDepartment(deptId, updates)),
-    [applyMutationResult]
+    (deptId, updates) => runMutation(() => updateDepartmentApi(deptId, updates)),
+    [runMutation]
   )
 
   const deleteDepartment = useCallback(
-    (deptId) => applyMutationResult(deleteStoredDepartment(deptId)),
-    [applyMutationResult]
+    (deptId) => runMutation(() => deleteDepartmentApi(deptId)),
+    [runMutation]
+  )
+
+  const markNotificationRead = useCallback(
+    (notificationId) => runMutation(() => markNotificationReadApi(notificationId)),
+    [runMutation]
+  )
+
+  const markAllNotificationsRead = useCallback(
+    (userId = currentUser?.id) =>
+      runMutation(() => markAllNotificationsReadApi(userId)),
+    [currentUser?.id, runMutation]
   )
 
   const loginAsRole = useCallback(
@@ -222,7 +309,7 @@ export function AppProvider({ children }) {
       const matched =
         appData.users.find((user) => user.role === role && user.isActive) ?? null
       const nextId = matched ? matched.id : null
-      const writeResult = setCurrentUserId(nextId)
+      const writeResult = persistSessionUserId(nextId)
       if (!writeResult.ok) {
         setStorageError(writeResult.error)
       }
@@ -234,7 +321,7 @@ export function AppProvider({ children }) {
   )
 
   const logout = useCallback(() => {
-    const writeResult = setCurrentUserId(null)
+    const writeResult = persistSessionUserId(null)
     if (!writeResult.ok) {
       setStorageError(writeResult.error)
     }
@@ -242,8 +329,10 @@ export function AppProvider({ children }) {
     setResetMessage(null)
   }, [])
 
-  const resetDemoData = useCallback(() => {
-    const result = resetStoredDemoData()
+  const resetDemoData = useCallback(async () => {
+    const result = await resetDemoApi()
+    if (!mountedRef.current) return result
+
     if (!result.ok) {
       setStorageError(result.error)
       return { ok: false, error: result.error }
@@ -252,7 +341,7 @@ export function AppProvider({ children }) {
     setStorageError(null)
     setStorageWarning(null)
     setResetMessage(
-      'Demo data has been reset to the original fictional LocalStorage dataset.'
+      'Demo data has been reset in MongoDB to the original fictional dataset.'
     )
     return { ok: true }
   }, [])
@@ -265,6 +354,7 @@ export function AppProvider({ children }) {
 
   const value = useMemo(
     () => ({
+      isLoading,
       currentUser,
       currentPatient,
       currentDoctor,
@@ -279,6 +369,7 @@ export function AppProvider({ children }) {
       storageError,
       storageWarning,
       resetMessage,
+      retryBootstrap,
       loginAsRole,
       logout,
       resetDemoData,
@@ -300,8 +391,11 @@ export function AppProvider({ children }) {
       createDepartment,
       updateDepartment,
       deleteDepartment,
+      markNotificationRead,
+      markAllNotificationsRead,
     }),
     [
+      isLoading,
       currentUser,
       currentPatient,
       currentDoctor,
@@ -309,6 +403,7 @@ export function AppProvider({ children }) {
       storageError,
       storageWarning,
       resetMessage,
+      retryBootstrap,
       loginAsRole,
       logout,
       resetDemoData,
@@ -330,6 +425,8 @@ export function AppProvider({ children }) {
       createDepartment,
       updateDepartment,
       deleteDepartment,
+      markNotificationRead,
+      markAllNotificationsRead,
     ]
   )
 

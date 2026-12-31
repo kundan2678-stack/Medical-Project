@@ -41,15 +41,18 @@ function DateScheduleEditor({
     )
   }
 
-  const handleSave = (slotsToSave) => {
+  const handleSave = async (slotsToSave) => {
     setSaving(true)
-    const result = saveDoctorSchedule({
-      doctorId,
-      date: selectedDate,
-      availableSlots: slotsToSave,
-    })
-    setSaving(false)
-    onSaveResult?.(result)
+    try {
+      const result = await saveDoctorSchedule({
+        doctorId,
+        date: selectedDate,
+        availableSlots: slotsToSave,
+      })
+      onSaveResult?.(result)
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -159,21 +162,24 @@ function AvailabilityManager({ doctor }) {
     [schedules, doctor.id, selectedDate]
   )
 
-  const handleToggleProfileAvailability = () => {
+  const handleToggleProfileAvailability = async () => {
     setToggling(true)
-    const result = updateDoctorAvailability(doctor.id, !doctor.available)
-    setToggling(false)
-    if (!result.ok) {
-      setFeedback({ type: 'error', message: result.error, affected: [] })
-      return
+    try {
+      const result = await updateDoctorAvailability(doctor.id, !doctor.available)
+      if (!result.ok) {
+        setFeedback({ type: 'error', message: result.error, affected: [] })
+        return
+      }
+      setFeedback({
+        type: result.warning ? 'warning' : 'success',
+        message:
+          result.warning ??
+          `${doctor.name} is now marked ${result.data.available ? 'Available' : 'Unavailable'}.`,
+        affected: result.affectedAppointments ?? [],
+      })
+    } finally {
+      setToggling(false)
     }
-    setFeedback({
-      type: result.warning ? 'warning' : 'success',
-      message:
-        result.warning ??
-        `${doctor.name} is now marked ${result.data.available ? 'Available' : 'Unavailable'}.`,
-      affected: result.affectedAppointments ?? [],
-    })
   }
 
   const handleScheduleSaveResult = (result) => {

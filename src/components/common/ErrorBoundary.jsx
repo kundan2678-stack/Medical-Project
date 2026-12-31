@@ -1,6 +1,6 @@
 import { Component } from 'react'
 import { AlertTriangle, Home, RefreshCw, RotateCcw } from 'lucide-react'
-import { resetDemoData } from '../../services/storageService'
+import { resetDemoApi } from '../../services/apiService'
 
 /**
  * Global React Error Boundary providing safe recovery options if an unexpected
@@ -9,7 +9,12 @@ import { resetDemoData } from '../../services/storageService'
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props)
-    this.state = { hasError: false, errorMessage: '', resetError: '' }
+    this.state = {
+      hasError: false,
+      errorMessage: '',
+      resetError: '',
+      resetting: false,
+    }
   }
 
   static getDerivedStateFromError(error) {
@@ -17,6 +22,7 @@ class ErrorBoundary extends Component {
       hasError: true,
       errorMessage: error?.message || 'An unexpected rendering error occurred.',
       resetError: '',
+      resetting: false,
     }
   }
 
@@ -32,16 +38,18 @@ class ErrorBoundary extends Component {
     window.location.assign('/')
   }
 
-  handleResetAndReload = () => {
-    const result = resetDemoData()
+  handleResetAndReload = async () => {
+    this.setState({ resetting: true, resetError: '' })
+    const result = await resetDemoApi()
     if (result?.ok) {
       window.location.assign('/login')
       return
     }
     this.setState({
+      resetting: false,
       resetError:
         result?.error ||
-        'Unable to reset browser demo data. Please check browser storage permissions.',
+        'Unable to reset demo data from the backend server. Please verify the API is running and retry.',
     })
   }
 
@@ -107,11 +115,15 @@ class ErrorBoundary extends Component {
 
             <button
               type="button"
+              disabled={this.state.resetting}
               onClick={this.handleResetAndReload}
-              className="inline-flex items-center gap-2 rounded-control bg-error px-4 py-2 text-sm font-medium text-white hover:bg-error/90 cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-control bg-error px-4 py-2 text-sm font-medium text-white hover:bg-error/90 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
-              <span>Reset Demo Data</span>
+              <RotateCcw
+                className={`h-4 w-4 ${this.state.resetting ? 'animate-spin' : ''}`}
+                aria-hidden="true"
+              />
+              <span>{this.state.resetting ? 'Resetting...' : 'Reset Demo Data'}</span>
             </button>
           </div>
         </div>

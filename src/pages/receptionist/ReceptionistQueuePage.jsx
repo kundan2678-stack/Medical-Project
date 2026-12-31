@@ -98,16 +98,19 @@ function ReceptionistQueuePage() {
 
   const isTodaySelected = selectedDate === todayIso
 
-  const runAction = (fn, busyKey, successBuilder) => {
+  const runAction = async (fn, busyKey, successBuilder) => {
     setBusyId(busyKey)
-    const result = fn()
-    setBusyId(null)
-    if (!result.ok) {
-      setActionFeedback({ type: 'error', text: result.error })
-      return false
+    try {
+      const result = await fn()
+      if (!result.ok) {
+        setActionFeedback({ type: 'error', text: result.error })
+        return false
+      }
+      setActionFeedback({ type: 'success', text: successBuilder(result.data) })
+      return true
+    } finally {
+      setBusyId(null)
     }
-    setActionFeedback({ type: 'success', text: successBuilder(result.data) })
-    return true
   }
 
   return (
@@ -388,9 +391,9 @@ function ReceptionistQueuePage() {
             <Button
               variant="danger"
               loading={busyId === cancelTargetAppt?.id}
-              onClick={() => {
+              onClick={async () => {
                 if (!cancelTargetAppt) return
-                const ok = runAction(
+                const ok = await runAction(
                   () => cancelQueueEntry(cancelTargetAppt.id),
                   cancelTargetAppt.id,
                   () => 'Appointment and linked queue entry cancelled.'

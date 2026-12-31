@@ -16,7 +16,7 @@ function DepartmentFormBody({ department, onClose, onSaved }) {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     const payload = { name, description, isActive }
     const validation = validateDepartmentInput(payload)
@@ -27,18 +27,21 @@ function DepartmentFormBody({ department, onClose, onSaved }) {
 
     setSubmitting(true)
     setError('')
-    const result = isEditing
-      ? updateDepartment(department.id, payload)
-      : createDepartment(payload)
-    setSubmitting(false)
+    try {
+      const result = isEditing
+        ? await updateDepartment(department.id, payload)
+        : await createDepartment(payload)
 
-    if (!result.ok) {
-      setError(result.error)
-      return
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+
+      onSaved?.(result)
+      onClose?.()
+    } finally {
+      setSubmitting(false)
     }
-
-    onSaved?.(result)
-    onClose?.()
   }
 
   return (

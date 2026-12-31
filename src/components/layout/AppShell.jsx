@@ -66,6 +66,7 @@ function AppShell({ title, children }) {
     currentUser,
     logout,
     resetDemoData,
+    retryBootstrap,
     resetMessage,
     storageWarning,
     storageError,
@@ -78,6 +79,7 @@ function AppShell({ title, children }) {
   )
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [resetModalOpen, setResetModalOpen] = useState(false)
+  const [resetting, setResetting] = useState(false)
   const mobileDrawerRef = useRef(null)
   const mobileMenuTriggerRef = useRef(null)
 
@@ -125,9 +127,14 @@ function AppShell({ title, children }) {
     navigate('/login')
   }
 
-  const handleConfirmReset = () => {
-    resetDemoData()
-    setResetModalOpen(false)
+  const handleConfirmReset = async () => {
+    setResetting(true)
+    try {
+      await resetDemoData()
+    } finally {
+      setResetting(false)
+      setResetModalOpen(false)
+    }
   }
 
   const renderNavList = (isCollapsed) => (
@@ -391,20 +398,25 @@ function AppShell({ title, children }) {
           {storageError && (
             <div
               role="alert"
-              className="flex items-start justify-between gap-3 rounded-card border border-error/30 bg-error/10 px-4 py-3 text-sm text-error"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-error/30 bg-error/10 px-4 py-3 text-sm text-error"
             >
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{storageError}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => clearNotice('error')}
-                aria-label="Dismiss storage error"
-                className="rounded-sm-token p-1 hover:bg-error/15 cursor-pointer"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={retryBootstrap}>
+                  Retry
+                </Button>
+                <button
+                  type="button"
+                  onClick={() => clearNotice('error')}
+                  aria-label="Dismiss error"
+                  className="rounded-sm-token p-1 hover:bg-error/15 cursor-pointer"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -454,21 +466,25 @@ function AppShell({ title, children }) {
 
       <Modal
         isOpen={resetModalOpen}
-        onClose={() => setResetModalOpen(false)}
+        onClose={() => !resetting && setResetModalOpen(false)}
         title="Reset Demo Data?"
         footer={
           <>
-            <Button variant="outline" onClick={() => setResetModalOpen(false)}>
+            <Button
+              variant="outline"
+              disabled={resetting}
+              onClick={() => setResetModalOpen(false)}
+            >
               Cancel
             </Button>
-            <Button variant="danger" onClick={handleConfirmReset}>
+            <Button variant="danger" loading={resetting} onClick={handleConfirmReset}>
               Confirm Reset
             </Button>
           </>
         }
       >
         <p className="leading-relaxed text-text-muted">
-          This will replace any local changes saved in your browser with MediQueue&apos;s
+          This will replace any changes stored in the demo database with MediQueue&apos;s
           original fictional demonstration dataset. Your active demo role stays signed in
           if it exists in the default dataset.
         </p>

@@ -12,7 +12,7 @@ function RescheduleFormBody({ appointment, doctor, schedules, appointments, onCl
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  const handleConfirm = (event) => {
+  const handleConfirm = async (event) => {
     event.preventDefault()
     if (!selectedTime) {
       setError('Please select a new time slot.')
@@ -20,18 +20,21 @@ function RescheduleFormBody({ appointment, doctor, schedules, appointments, onCl
     }
     setSubmitting(true)
     setError('')
-    const result = rescheduleAppointment(appointment.id, {
-      date: selectedDate,
-      time: selectedTime,
-    })
-    setSubmitting(false)
+    try {
+      const result = await rescheduleAppointment(appointment.id, {
+        date: selectedDate,
+        time: selectedTime,
+      })
 
-    if (!result.ok) {
-      setError(result.error)
-      return
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+      onRescheduled?.(result.data)
+      onClose?.()
+    } finally {
+      setSubmitting(false)
     }
-    onRescheduled?.(result.data)
-    onClose?.()
   }
 
   return (

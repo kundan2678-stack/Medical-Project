@@ -47,6 +47,7 @@ function DoctorDashboard() {
   const todayIso = useCurrentDate()
 
   const [actionFeedback, setActionFeedback] = useState(null)
+  const [actionBusy, setActionBusy] = useState(false)
   const [selectedAppt, setSelectedAppt] = useState(null)
 
   const missingDoctorRecord = doctors.length > 0 && !currentDoctor
@@ -112,13 +113,18 @@ function DoctorDashboard() {
     return counts
   }, [doctorAppointments])
 
-  const handleAction = (fn, labelBuilder) => {
-    const result = fn()
-    if (!result.ok) {
-      setActionFeedback({ type: 'error', text: result.error })
-      return
+  const handleAction = async (fn, labelBuilder) => {
+    setActionBusy(true)
+    try {
+      const result = await fn()
+      if (!result.ok) {
+        setActionFeedback({ type: 'error', text: result.error })
+        return
+      }
+      setActionFeedback({ type: 'success', text: labelBuilder(result.data) })
+    } finally {
+      setActionBusy(false)
     }
-    setActionFeedback({ type: 'success', text: labelBuilder(result.data) })
   }
 
   return (
@@ -246,6 +252,7 @@ function DoctorDashboard() {
                       <Button
                         variant="primary"
                         size="sm"
+                        loading={actionBusy}
                         onClick={() =>
                           handleAction(
                             () => startConsultation(activeConsultAppt.id),
@@ -261,6 +268,7 @@ function DoctorDashboard() {
                       <Button
                         variant="secondary"
                         size="sm"
+                        loading={actionBusy}
                         onClick={() =>
                           handleAction(
                             () => completeConsultation(activeConsultAppt.id),
@@ -291,6 +299,7 @@ function DoctorDashboard() {
                   <Button
                     variant="primary"
                     size="sm"
+                    loading={actionBusy}
                     disabled={!nextWaitingToken || !currentDoctor}
                     onClick={() =>
                       handleAction(

@@ -1,9 +1,12 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   ClipboardList,
+  Loader2,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Stethoscope,
@@ -61,7 +64,14 @@ const ROLE_CARDS = [
 function DemoLoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { currentUser, loginAsRole, logout } = useApp()
+  const {
+    isLoading,
+    currentUser,
+    storageError,
+    retryBootstrap,
+    loginAsRole,
+    logout,
+  } = useApp()
 
   const redirectedFrom = location.state?.from?.pathname
 
@@ -104,12 +114,41 @@ function DemoLoginPage() {
               <p className="font-display font-bold">Demo only — not real auth</p>
               <p className="mt-0.5 text-xs leading-relaxed text-text-primary/80">
                 Select any pre-configured fictional role below to explore MediQueue.
-                No passwords are verified, and data is stored strictly inside your own
-                browser&apos;s LocalStorage (never synced across devices).
+                No passwords are verified, and clinic data is persisted on your local
+                Express + MongoDB demo backend.
               </p>
             </div>
           </div>
         </div>
+
+        {isLoading && (
+          <div
+            role="status"
+            className="flex items-center gap-2.5 rounded-card border border-border bg-surface px-4 py-3 text-sm text-text-muted shadow-card"
+          >
+            <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+            <span>Loading clinic roles from MediQueue API...</span>
+          </div>
+        )}
+
+        {!isLoading && storageError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-error/30 bg-error/10 p-4 text-sm text-error"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-semibold">Unable to connect to MediQueue backend</p>
+                <p className="mt-0.5 text-xs text-error/90">{storageError}</p>
+              </div>
+            </div>
+            <Button variant="danger" size="sm" onClick={retryBootstrap}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Retry</span>
+            </Button>
+          </div>
+        )}
 
         {redirectedFrom && !currentUser && (
           <p className="rounded-control border border-border bg-surface px-4 py-2.5 text-xs text-text-muted">
@@ -182,6 +221,7 @@ function DemoLoginPage() {
                 <div className="mt-5 border-t border-border pt-4">
                   <Button
                     variant="primary"
+                    disabled={isLoading || Boolean(storageError)}
                     onClick={() => handleSelectRole(card.role)}
                     className="w-full"
                   >

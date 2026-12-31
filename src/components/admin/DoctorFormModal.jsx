@@ -38,7 +38,7 @@ function DoctorFormBody({ doctor, departments, onClose, onSaved }) {
     }
   }
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
     if (String(experience).trim() === '') {
       setError('Experience must be a whole number between 0 and 70 years.')
@@ -62,18 +62,21 @@ function DoctorFormBody({ doctor, departments, onClose, onSaved }) {
 
     setSubmitting(true)
     setError('')
-    const result = isEditing
-      ? updateDoctor(doctor.id, payload)
-      : createDoctor(payload)
-    setSubmitting(false)
+    try {
+      const result = isEditing
+        ? await updateDoctor(doctor.id, payload)
+        : await createDoctor(payload)
 
-    if (!result.ok) {
-      setError(result.error)
-      return
+      if (!result.ok) {
+        setError(result.error)
+        return
+      }
+
+      onSaved?.(result)
+      onClose?.()
+    } finally {
+      setSubmitting(false)
     }
-
-    onSaved?.(result)
-    onClose?.()
   }
 
   return (
