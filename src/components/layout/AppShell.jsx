@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Activity,
   AlertTriangle,
@@ -25,22 +25,22 @@ import { Button, Modal } from '../common'
 
 const ROLE_NAV_ITEMS = {
   patient: [
-    { label: 'Patient Dashboard', to: '/patient', icon: LayoutDashboard, active: true },
-    { label: 'Find Doctors', icon: Stethoscope, phase: 'Phase 2' },
-    { label: 'My Appointments', icon: CalendarCheck, phase: 'Phase 2' },
+    { label: 'Patient Dashboard', to: '/patient', end: true, icon: LayoutDashboard },
+    { label: 'Find Doctors', to: '/patient/doctors', icon: Stethoscope },
+    { label: 'My Appointments', to: '/patient/appointments', icon: CalendarCheck },
   ],
   doctor: [
-    { label: 'Doctor Dashboard', to: '/doctor', icon: LayoutDashboard, active: true },
+    { label: 'Doctor Dashboard', to: '/doctor', end: true, icon: LayoutDashboard },
     { label: "Today's Schedule", icon: CalendarCheck, phase: 'Phase 2' },
     { label: 'Waiting Patients', icon: Users, phase: 'Phase 2' },
   ],
   receptionist: [
-    { label: 'Reception Dashboard', to: '/receptionist', icon: LayoutDashboard, active: true },
+    { label: 'Reception Dashboard', to: '/receptionist', end: true, icon: LayoutDashboard },
     { label: 'Clinic Queue', icon: ClipboardList, phase: 'Phase 2' },
     { label: 'Walk-In Check-In', icon: Users, phase: 'Phase 2' },
   ],
   admin: [
-    { label: 'Admin Dashboard', to: '/admin', icon: LayoutDashboard, active: true },
+    { label: 'Admin Dashboard', to: '/admin', end: true, icon: LayoutDashboard },
     { label: 'Manage Doctors', icon: Stethoscope, phase: 'Phase 2' },
     { label: 'Clinic Analytics', icon: BarChart3, phase: 'Phase 2' },
   ],
@@ -105,20 +105,25 @@ function AppShell({ title, children }) {
     <nav aria-label="Role navigation" className="flex-1 space-y-1.5 px-3 py-4">
       {navItems.map((item) => {
         const Icon = item.icon
-        if (item.active && item.to) {
+        if (item.to) {
           return (
-            <Link
+            <NavLink
               key={item.label}
               to={item.to}
+              end={Boolean(item.end)}
               onClick={() => setMobileDrawerOpen(false)}
-              className={`flex items-center gap-3 rounded-control bg-primary px-3 py-2.5 text-sm font-medium text-white transition-colors ${
-                isCollapsed ? 'justify-center' : ''
-              }`}
+              className={({ isActive }) =>
+                `flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-primary text-white'
+                    : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                } ${isCollapsed ? 'justify-center' : ''}`
+              }
               title={isCollapsed ? item.label : undefined}
             >
               <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
               {!isCollapsed && <span className="truncate">{item.label}</span>}
-            </Link>
+            </NavLink>
           )
         }
 

@@ -3,6 +3,8 @@ import { AppProvider } from './context/AppContext'
 import RoleRoute from './components/layout/RoleRoute'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import DoctorDashboard from './pages/doctor/DoctorDashboard'
+import DoctorDirectoryPage from './pages/patient/DoctorDirectoryPage'
+import PatientAppointmentsPage from './pages/patient/PatientAppointmentsPage'
 import PatientDashboard from './pages/patient/PatientDashboard'
 import DemoLoginPage from './pages/public/DemoLoginPage'
 import LandingPage from './pages/public/LandingPage'
@@ -26,6 +28,22 @@ function App() {
             element={
               <RoleRoute allowedRoles={['patient']}>
                 <PatientDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/patient/doctors"
+            element={
+              <RoleRoute allowedRoles={['patient']}>
+                <DoctorDirectoryPage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/patient/appointments"
+            element={
+              <RoleRoute allowedRoles={['patient']}>
+                <PatientAppointmentsPage />
               </RoleRoute>
             }
           />

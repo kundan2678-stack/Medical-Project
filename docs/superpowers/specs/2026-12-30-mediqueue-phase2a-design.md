@@ -3,7 +3,7 @@
 **Date:** 2026-12-30  
 **Scope:** Phase 2A — Doctor Directory, Patient Dashboard Enhancements & Appointment Management (Days 6 to 10 of `docs/MEDIQUEUE_SPEC.md`)  
 **Workspace Root:** `C:\Users\LENOVO\Desktop\Projetc\medical`  
-**Status:** Ready for User Approval (Builder Check Resolved)
+**Status:** Approved (with user safeguards incorporated)
 
 ---
 
@@ -28,6 +28,7 @@ Phase 2A builds MediQueue's core patient-facing clinical workflow on top of the 
 ### Non-Negotiable Constraints
 - **JavaScript only:** Zero `.ts` or `.tsx` files.
 - **No `npm install`:** Use only packages already installed in `package.json` (`react`, `react-dom`, `react-router-dom`, `lucide-react`, `date-fns`) plus Node's built-in `node:test` for unit tests.
+- **Node ESM explicit `.js` imports:** All relative imports inside tested modules (`src/data/*.js`, `src/utils/*.js`, `src/services/*.js`) MUST include explicit `.js` extensions so `node --test tests/phase2a.test.mjs` runs offline without a bundler or extra packages.
 - **No backend / no database:** All mutations persist to `mediqueue:v1:*` in browser `localStorage` via `storageService.js`.
 - **Mentoring format:** Delivered in Step A–H format once approved.
 

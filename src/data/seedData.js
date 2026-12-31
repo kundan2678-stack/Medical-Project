@@ -216,7 +216,7 @@ export function createSeedData(referenceDate = new Date()) {
       startTime: '09:00',
       endTime: '13:00',
       slotDuration: 30,
-      availableSlots: ['09:00', '10:30', '11:00', '12:00'],
+      availableSlots: ['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00'],
     },
     {
       id: 'sched-2',
@@ -234,7 +234,7 @@ export function createSeedData(referenceDate = new Date()) {
       startTime: '09:00',
       endTime: '12:30',
       slotDuration: 30,
-      availableSlots: ['10:30', '11:30', '12:00'],
+      availableSlots: ['09:45', '10:30', '11:30', '12:00'],
     },
     {
       id: 'sched-4',
@@ -243,7 +243,7 @@ export function createSeedData(referenceDate = new Date()) {
       startTime: '09:00',
       endTime: '13:00',
       slotDuration: 30,
-      availableSlots: ['09:30', '10:00', '11:30'],
+      availableSlots: ['09:30', '10:00', '11:00', '11:30'],
     },
     {
       id: 'sched-5',
@@ -252,7 +252,7 @@ export function createSeedData(referenceDate = new Date()) {
       startTime: '13:00',
       endTime: '17:00',
       slotDuration: 30,
-      availableSlots: ['13:00', '14:30', '15:00', '16:00'],
+      availableSlots: ['13:00', '14:00', '14:30', '15:00', '16:00'],
     },
     {
       id: 'sched-6',

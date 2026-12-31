@@ -1,5 +1,10 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
+  cancelAppointment as cancelStoredAppointment,
+  createAppointment as createStoredAppointment,
+  rescheduleAppointment as rescheduleStoredAppointment,
+} from '../services/appointmentService'
+import {
   initializeStorage,
   resetDemoData as resetStoredDemoData,
   setCurrentUserId,
@@ -33,6 +38,71 @@ export function AppProvider({ children }) {
       ) ?? null
     )
   }, [appData.currentUserId, appData.users])
+
+  const currentPatient = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'patient') return null
+    return appData.patients.find((patient) => patient.userId === currentUser.id) ?? null
+  }, [appData.patients, currentUser])
+
+  const applyMutationResult = useCallback((result) => {
+    if (!result.ok) {
+      if (result.partialWrite) {
+        if (Array.isArray(result.queueTokens)) {
+          setAppData((prev) => ({ ...prev, queueTokens: result.queueTokens }))
+        }
+        if (result.warning) {
+          setStorageWarning(result.warning)
+        }
+      }
+      return result
+    }
+    setAppData((prev) => ({
+      ...prev,
+      appointments: result.appointments,
+      queueTokens: result.queueTokens,
+      notifications: result.notifications,
+    }))
+    setStorageError(null)
+    if (result.warning) {
+      setStorageWarning(result.warning)
+    }
+    return result
+  }, [])
+
+  const bookAppointment = useCallback(
+    ({ doctorId, date, time }) => {
+      if (!currentPatient) {
+        return {
+          ok: false,
+          error: 'No patient profile is linked to the active demo user.',
+        }
+      }
+      const result = createStoredAppointment({
+        patientId: currentPatient.id,
+        doctorId,
+        date,
+        time,
+      })
+      return applyMutationResult(result)
+    },
+    [applyMutationResult, currentPatient]
+  )
+
+  const cancelAppointment = useCallback(
+    (appointmentId) => {
+      const result = cancelStoredAppointment(appointmentId)
+      return applyMutationResult(result)
+    },
+    [applyMutationResult]
+  )
+
+  const rescheduleAppointment = useCallback(
+    (appointmentId, { date, time }) => {
+      const result = rescheduleStoredAppointment(appointmentId, { date, time })
+      return applyMutationResult(result)
+    },
+    [applyMutationResult]
+  )
 
   const loginAsRole = useCallback(
     (role) => {
@@ -83,6 +153,7 @@ export function AppProvider({ children }) {
   const value = useMemo(
     () => ({
       currentUser,
+      currentPatient,
       users: appData.users,
       patients: appData.patients,
       doctors: appData.doctors,
@@ -98,9 +169,13 @@ export function AppProvider({ children }) {
       logout,
       resetDemoData,
       clearNotice,
+      bookAppointment,
+      cancelAppointment,
+      rescheduleAppointment,
     }),
     [
       currentUser,
+      currentPatient,
       appData,
       storageError,
       storageWarning,
@@ -109,6 +184,9 @@ export function AppProvider({ children }) {
       logout,
       resetDemoData,
       clearNotice,
+      bookAppointment,
+      cancelAppointment,
+      rescheduleAppointment,
     ]
   )
 

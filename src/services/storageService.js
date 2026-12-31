@@ -197,6 +197,12 @@ export function setCurrentUserId(userId, customStorage) {
   return safeSetItem(STORAGE_KEYS.CURRENT_USER_ID, normalized, storage)
 }
 
+export function readEntityCollection(storageKey, fallback = [], customStorage) {
+  const storage = resolveStorage(customStorage)
+  const result = safeReadItem(storageKey, fallback, Array.isArray, storage)
+  return Array.isArray(result.value) ? result.value : fallback
+}
+
 export function saveEntityCollection(storageKey, items, customStorage) {
   if (!Array.isArray(items)) {
     return { ok: false, error: 'Entity collection must be an array.' }

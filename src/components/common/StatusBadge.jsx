@@ -39,6 +39,11 @@ const STATUS_CONFIG = {
     pill: 'bg-text-muted/10 text-text-muted border-border',
     dot: 'bg-text-muted',
   },
+  UNAVAILABLE: {
+    label: 'Unavailable',
+    pill: 'bg-text-muted/10 text-text-muted border-border',
+    dot: 'bg-text-muted',
+  },
 }
 
 const SIZE_CLASSES = {
