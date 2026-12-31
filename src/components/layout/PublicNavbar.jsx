@@ -21,13 +21,13 @@ function PublicNavbar({ onDemoLoginClick }) {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+    <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-6">
+      <div className="pointer-events-auto mx-auto flex max-w-6xl items-center justify-between gap-4 rounded-section border border-border/80 bg-surface/85 px-4 py-2.5 shadow-[0_8px_30px_rgba(15,23,42,0.06)] backdrop-blur-md sm:px-5">
         <a
           href="#top"
           className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-white">
+          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-gradient-to-br from-primary via-accent to-secondary text-white shadow-sm shadow-primary/25">
             <Activity className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="font-display text-lg font-bold tracking-tight text-navy">
@@ -40,18 +40,20 @@ function PublicNavbar({ onDemoLoginClick }) {
             <a
               key={item.href}
               href={item.href}
-              className="text-sm font-medium text-text-muted transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 rounded-sm-token px-1 py-0.5"
+              className="rounded-sm-token px-1.5 py-1 text-sm font-medium text-text-muted transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               {item.label}
             </a>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-3 md:flex">
-          <Button variant="outline" size="sm" onClick={handleDemoClick}>
-            Find Doctors
-          </Button>
-          <Button variant="primary" size="sm" onClick={handleDemoClick}>
+        <div className="hidden items-center md:flex">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleDemoClick}
+            className="bg-gradient-to-r from-primary to-blue-700 shadow-sm shadow-primary/25 hover:from-primary/95 hover:to-blue-800"
+          >
             Demo Login
           </Button>
         </div>
@@ -62,7 +64,7 @@ function PublicNavbar({ onDemoLoginClick }) {
           aria-expanded={mobileMenuOpen}
           aria-controls="public-mobile-nav"
           aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="inline-flex items-center justify-center rounded-control border border-border p-2 text-navy hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:hidden cursor-pointer"
+          className="inline-flex items-center justify-center rounded-control border border-border bg-surface p-2 text-navy hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 md:hidden cursor-pointer"
         >
           {mobileMenuOpen ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -75,9 +77,9 @@ function PublicNavbar({ onDemoLoginClick }) {
       {mobileMenuOpen && (
         <div
           id="public-mobile-nav"
-          className="border-t border-border bg-surface px-4 py-4 md:hidden"
+          className="pointer-events-auto mx-auto mt-2 max-w-6xl rounded-card border border-border/80 bg-surface/95 px-4 py-4 shadow-lg backdrop-blur-md md:hidden"
         >
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-2">
+          <nav aria-label="Mobile navigation" className="flex flex-col gap-1.5">
             {NAV_LINKS.map((item) => (
               <a
                 key={item.href}
@@ -89,11 +91,12 @@ function PublicNavbar({ onDemoLoginClick }) {
               </a>
             ))}
           </nav>
-          <div className="mt-4 flex flex-col gap-2 border-t border-border pt-4">
-            <Button variant="outline" onClick={handleDemoClick} className="w-full">
-              Find Doctors
-            </Button>
-            <Button variant="primary" onClick={handleDemoClick} className="w-full">
+          <div className="mt-3 border-t border-border pt-3">
+            <Button
+              variant="primary"
+              onClick={handleDemoClick}
+              className="w-full bg-gradient-to-r from-primary to-blue-700 shadow-sm shadow-primary/25"
+            >
               Demo Login
             </Button>
           </div>

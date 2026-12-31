@@ -73,14 +73,14 @@ function DemoLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background text-text-primary">
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+    <div className="min-h-screen bg-background bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.06),transparent_55%)] text-text-primary">
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-surface/85 backdrop-blur-md">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <Link
             to="/"
             className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-gradient-to-br from-primary via-accent to-secondary text-white shadow-sm shadow-primary/25">
               <Activity className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="font-display text-lg font-bold text-navy">MediQueue</span>
