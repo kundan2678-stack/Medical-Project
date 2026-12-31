@@ -111,14 +111,3 @@ npm run server  # Run Express API in standard mode (production/staging)
 
 ---
 
-## Deployment (AWS Amplify + Separate Express API)
-
-1. **Backend API (`server/index.js`):**
-   - Set `NODE_ENV=production`
-   - Set `MONGODB_URI=<your MongoDB Atlas connection string>`
-   - Set `JWT_SECRET=<cryptographically strong 32+ char secret>`
-   - Set `CORS_ORIGIN=https://<your-amplify-domain>` (never `*`)
-   - Run `npm run create-admin` once against your production database to provision your first Administrator.
-2. **Frontend (`dist/` on AWS Amplify / Vercel / Netlify):**
-   - Set build environment variable `VITE_API_BASE_URL=https://<your-api-domain>` (no trailing slash; **never** place `MONGODB_URI` or `JWT_SECRET` in any `VITE_*` variable).
-   - Build command: `npm run build`, output directory: `dist`, and configure SPA rewrite rule `</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>` -> `/index.html` (`200`) on Amplify (or use `vercel.json` / `public/_redirects`).
