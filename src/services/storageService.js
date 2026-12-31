@@ -203,6 +203,25 @@ export function readEntityCollection(storageKey, fallback = [], customStorage) {
   return Array.isArray(result.value) ? result.value : fallback
 }
 
+/**
+ * Status-aware collection read for rollback paths; distinguishes storage/corruption
+ * failures from empty arrays so rollback never overwrites valid data with `[]`.
+ */
+export function readEntityCollectionResult(storageKey, fallback = [], customStorage) {
+  const storage = resolveStorage(customStorage)
+  const result = safeReadItem(storageKey, fallback, Array.isArray, storage)
+  if (!result.ok || result.corrupted) {
+    return {
+      ok: false,
+      data: null,
+      error:
+        result.error ||
+        `Stored data for "${storageKey}" is corrupted and could not be read safely.`,
+    }
+  }
+  return { ok: true, data: result.value, error: null }
+}
+
 export function saveEntityCollection(storageKey, items, customStorage) {
   if (!Array.isArray(items)) {
     return { ok: false, error: 'Entity collection must be an array.' }

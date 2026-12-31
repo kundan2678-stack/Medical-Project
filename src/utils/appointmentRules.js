@@ -62,7 +62,7 @@ export function getSlotBreakdownForDoctor({
   }
 
   const doctorDateAppointments = appointments.filter(
-    (appt) => appt.doctorId === doctor.id && appt.date === date
+    (appt) => !appt.isWalkIn && appt.doctorId === doctor.id && appt.date === date
   )
 
   let baseSlots
@@ -116,7 +116,9 @@ export function checkBookingConflict({
 }) {
   const activeAppointments = appointments.filter(
     (appt) =>
-      appt.id !== excludeAppointmentId && ACTIVE_SLOT_STATUSES.includes(appt.status)
+      !appt.isWalkIn &&
+      appt.id !== excludeAppointmentId &&
+      ACTIVE_SLOT_STATUSES.includes(appt.status)
   )
 
   const doctorConflict = activeAppointments.some(

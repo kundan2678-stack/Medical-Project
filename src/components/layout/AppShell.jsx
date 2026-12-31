@@ -31,13 +31,13 @@ const ROLE_NAV_ITEMS = {
   ],
   doctor: [
     { label: 'Doctor Dashboard', to: '/doctor', end: true, icon: LayoutDashboard },
-    { label: "Today's Schedule", icon: CalendarCheck, phase: 'Phase 2' },
-    { label: 'Waiting Patients', icon: Users, phase: 'Phase 2' },
+    { label: "Today's Schedule", to: '/doctor/schedule', icon: CalendarCheck },
+    { label: 'Waiting Patients', to: '/doctor/queue', icon: Users },
   ],
   receptionist: [
     { label: 'Reception Dashboard', to: '/receptionist', end: true, icon: LayoutDashboard },
-    { label: 'Clinic Queue', icon: ClipboardList, phase: 'Phase 2' },
-    { label: 'Walk-In Check-In', icon: Users, phase: 'Phase 2' },
+    { label: 'Clinic Queue', to: '/receptionist/queue', icon: ClipboardList },
+    { label: 'Walk-In Check-In', to: '/receptionist/walk-in', icon: Users },
   ],
   admin: [
     { label: 'Admin Dashboard', to: '/admin', end: true, icon: LayoutDashboard },

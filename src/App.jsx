@@ -3,6 +3,8 @@ import { AppProvider } from './context/AppContext'
 import RoleRoute from './components/layout/RoleRoute'
 import AdminDashboard from './pages/admin/AdminDashboard'
 import DoctorDashboard from './pages/doctor/DoctorDashboard'
+import DoctorQueuePage from './pages/doctor/DoctorQueuePage'
+import DoctorSchedulePage from './pages/doctor/DoctorSchedulePage'
 import DoctorDirectoryPage from './pages/patient/DoctorDirectoryPage'
 import PatientAppointmentsPage from './pages/patient/PatientAppointmentsPage'
 import PatientDashboard from './pages/patient/PatientDashboard'
@@ -10,6 +12,8 @@ import DemoLoginPage from './pages/public/DemoLoginPage'
 import LandingPage from './pages/public/LandingPage'
 import NotFoundPage from './pages/public/NotFoundPage'
 import ReceptionistDashboard from './pages/receptionist/ReceptionistDashboard'
+import ReceptionistQueuePage from './pages/receptionist/ReceptionistQueuePage'
+import WalkInRegistrationPage from './pages/receptionist/WalkInRegistrationPage'
 
 function LandingRoute() {
   const navigate = useNavigate()
@@ -56,10 +60,42 @@ function App() {
             }
           />
           <Route
+            path="/doctor/schedule"
+            element={
+              <RoleRoute allowedRoles={['doctor']}>
+                <DoctorSchedulePage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/doctor/queue"
+            element={
+              <RoleRoute allowedRoles={['doctor']}>
+                <DoctorQueuePage />
+              </RoleRoute>
+            }
+          />
+          <Route
             path="/receptionist"
             element={
               <RoleRoute allowedRoles={['receptionist']}>
                 <ReceptionistDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/receptionist/queue"
+            element={
+              <RoleRoute allowedRoles={['receptionist']}>
+                <ReceptionistQueuePage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/receptionist/walk-in"
+            element={
+              <RoleRoute allowedRoles={['receptionist']}>
+                <WalkInRegistrationPage />
               </RoleRoute>
             }
           />

@@ -5,6 +5,18 @@ import {
   rescheduleAppointment as rescheduleStoredAppointment,
 } from '../services/appointmentService'
 import {
+  saveDoctorSchedule as saveStoredDoctorSchedule,
+  updateDoctorAvailability as updateStoredDoctorAvailability,
+} from '../services/doctorService'
+import {
+  callNextPatient as callNextStoredPatient,
+  cancelQueueEntry as cancelStoredQueueEntry,
+  checkInAppointment as checkInStoredAppointment,
+  completeConsultation as completeStoredConsultation,
+  registerWalkIn as registerStoredWalkIn,
+  startConsultation as startStoredConsultation,
+} from '../services/queueService'
+import {
   initializeStorage,
   resetDemoData as resetStoredDemoData,
   setCurrentUserId,
@@ -44,23 +56,37 @@ export function AppProvider({ children }) {
     return appData.patients.find((patient) => patient.userId === currentUser.id) ?? null
   }, [appData.patients, currentUser])
 
+  const currentDoctor = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'doctor') return null
+    return appData.doctors.find((doctor) => doctor.email === currentUser.email) ?? null
+  }, [appData.doctors, currentUser])
+
   const applyMutationResult = useCallback((result) => {
     if (!result.ok) {
       if (result.partialWrite) {
-        if (Array.isArray(result.queueTokens)) {
-          setAppData((prev) => ({ ...prev, queueTokens: result.queueTokens }))
-        }
+        setAppData((prev) => ({
+          ...prev,
+          ...(Array.isArray(result.patients) ? { patients: result.patients } : {}),
+          ...(Array.isArray(result.queueTokens) ? { queueTokens: result.queueTokens } : {}),
+          ...(Array.isArray(result.appointments)
+            ? { appointments: result.appointments }
+            : {}),
+        }))
         if (result.warning) {
           setStorageWarning(result.warning)
         }
       }
       return result
     }
+
     setAppData((prev) => ({
       ...prev,
-      appointments: result.appointments,
-      queueTokens: result.queueTokens,
-      notifications: result.notifications,
+      ...(Array.isArray(result.doctors) ? { doctors: result.doctors } : {}),
+      ...(Array.isArray(result.schedules) ? { schedules: result.schedules } : {}),
+      ...(Array.isArray(result.patients) ? { patients: result.patients } : {}),
+      ...(Array.isArray(result.appointments) ? { appointments: result.appointments } : {}),
+      ...(Array.isArray(result.queueTokens) ? { queueTokens: result.queueTokens } : {}),
+      ...(Array.isArray(result.notifications) ? { notifications: result.notifications } : {}),
     }))
     setStorageError(null)
     if (result.warning) {
@@ -77,30 +103,69 @@ export function AppProvider({ children }) {
           error: 'No patient profile is linked to the active demo user.',
         }
       }
-      const result = createStoredAppointment({
-        patientId: currentPatient.id,
-        doctorId,
-        date,
-        time,
-      })
-      return applyMutationResult(result)
+      return applyMutationResult(
+        createStoredAppointment({
+          patientId: currentPatient.id,
+          doctorId,
+          date,
+          time,
+        })
+      )
     },
     [applyMutationResult, currentPatient]
   )
 
   const cancelAppointment = useCallback(
-    (appointmentId) => {
-      const result = cancelStoredAppointment(appointmentId)
-      return applyMutationResult(result)
-    },
+    (appointmentId) => applyMutationResult(cancelStoredAppointment(appointmentId)),
     [applyMutationResult]
   )
 
   const rescheduleAppointment = useCallback(
-    (appointmentId, { date, time }) => {
-      const result = rescheduleStoredAppointment(appointmentId, { date, time })
-      return applyMutationResult(result)
-    },
+    (appointmentId, { date, time }) =>
+      applyMutationResult(rescheduleStoredAppointment(appointmentId, { date, time })),
+    [applyMutationResult]
+  )
+
+  const updateDoctorAvailability = useCallback(
+    (doctorId, available) =>
+      applyMutationResult(updateStoredDoctorAvailability(doctorId, available)),
+    [applyMutationResult]
+  )
+
+  const saveDoctorSchedule = useCallback(
+    ({ doctorId, date, availableSlots }) =>
+      applyMutationResult(saveStoredDoctorSchedule({ doctorId, date, availableSlots })),
+    [applyMutationResult]
+  )
+
+  const checkInAppointment = useCallback(
+    (appointmentId) => applyMutationResult(checkInStoredAppointment(appointmentId)),
+    [applyMutationResult]
+  )
+
+  const registerWalkIn = useCallback(
+    (walkInData) => applyMutationResult(registerStoredWalkIn(walkInData)),
+    [applyMutationResult]
+  )
+
+  const callNextPatient = useCallback(
+    (doctorId, queueDate) =>
+      applyMutationResult(callNextStoredPatient(doctorId, queueDate)),
+    [applyMutationResult]
+  )
+
+  const startConsultation = useCallback(
+    (appointmentId) => applyMutationResult(startStoredConsultation(appointmentId)),
+    [applyMutationResult]
+  )
+
+  const completeConsultation = useCallback(
+    (appointmentId) => applyMutationResult(completeStoredConsultation(appointmentId)),
+    [applyMutationResult]
+  )
+
+  const cancelQueueEntry = useCallback(
+    (appointmentId) => applyMutationResult(cancelStoredQueueEntry(appointmentId)),
     [applyMutationResult]
   )
 
@@ -154,6 +219,7 @@ export function AppProvider({ children }) {
     () => ({
       currentUser,
       currentPatient,
+      currentDoctor,
       users: appData.users,
       patients: appData.patients,
       doctors: appData.doctors,
@@ -172,10 +238,19 @@ export function AppProvider({ children }) {
       bookAppointment,
       cancelAppointment,
       rescheduleAppointment,
+      updateDoctorAvailability,
+      saveDoctorSchedule,
+      checkInAppointment,
+      registerWalkIn,
+      callNextPatient,
+      startConsultation,
+      completeConsultation,
+      cancelQueueEntry,
     }),
     [
       currentUser,
       currentPatient,
+      currentDoctor,
       appData,
       storageError,
       storageWarning,
@@ -187,6 +262,14 @@ export function AppProvider({ children }) {
       bookAppointment,
       cancelAppointment,
       rescheduleAppointment,
+      updateDoctorAvailability,
+      saveDoctorSchedule,
+      checkInAppointment,
+      registerWalkIn,
+      callNextPatient,
+      startConsultation,
+      completeConsultation,
+      cancelQueueEntry,
     ]
   )
 
