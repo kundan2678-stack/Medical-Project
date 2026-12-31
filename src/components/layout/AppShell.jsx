@@ -4,6 +4,7 @@ import {
   Activity,
   AlertTriangle,
   BarChart3,
+  Building2,
   CalendarCheck,
   CheckCircle2,
   ClipboardList,
@@ -41,8 +42,9 @@ const ROLE_NAV_ITEMS = {
   ],
   admin: [
     { label: 'Admin Dashboard', to: '/admin', end: true, icon: LayoutDashboard },
-    { label: 'Manage Doctors', icon: Stethoscope, phase: 'Phase 2' },
-    { label: 'Clinic Analytics', icon: BarChart3, phase: 'Phase 2' },
+    { label: 'Manage Doctors', to: '/admin/doctors', icon: Stethoscope },
+    { label: 'Departments', to: '/admin/departments', icon: Building2 },
+    { label: 'Clinic Analytics', to: '/admin/analytics', icon: BarChart3 },
   ],
 }
 

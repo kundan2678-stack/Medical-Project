@@ -1,7 +1,10 @@
 import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom'
 import { AppProvider } from './context/AppContext'
 import RoleRoute from './components/layout/RoleRoute'
+import AdminAnalyticsPage from './pages/admin/AdminAnalyticsPage'
 import AdminDashboard from './pages/admin/AdminDashboard'
+import AdminDepartmentsPage from './pages/admin/AdminDepartmentsPage'
+import AdminDoctorsPage from './pages/admin/AdminDoctorsPage'
 import DoctorDashboard from './pages/doctor/DoctorDashboard'
 import DoctorQueuePage from './pages/doctor/DoctorQueuePage'
 import DoctorSchedulePage from './pages/doctor/DoctorSchedulePage'
@@ -104,6 +107,30 @@ function App() {
             element={
               <RoleRoute allowedRoles={['admin']}>
                 <AdminDashboard />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/admin/doctors"
+            element={
+              <RoleRoute allowedRoles={['admin']}>
+                <AdminDoctorsPage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/admin/departments"
+            element={
+              <RoleRoute allowedRoles={['admin']}>
+                <AdminDepartmentsPage />
+              </RoleRoute>
+            }
+          />
+          <Route
+            path="/admin/analytics"
+            element={
+              <RoleRoute allowedRoles={['admin']}>
+                <AdminAnalyticsPage />
               </RoleRoute>
             }
           />

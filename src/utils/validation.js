@@ -89,3 +89,46 @@ export function validateScheduleSlotsInput({ doctorId, date, availableSlots }) {
   }
   return { ok: true, error: null }
 }
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function validateDepartmentInput({ name, description }) {
+  if (typeof name !== 'string' || name.trim().length < 2) {
+    return { ok: false, error: 'Department name must be at least 2 characters.' }
+  }
+  if (typeof description !== 'string' || description.trim().length < 4) {
+    return { ok: false, error: 'Department description must be at least 4 characters.' }
+  }
+  return { ok: true, error: null }
+}
+
+export function validateDoctorInput({
+  name,
+  email,
+  specialty,
+  experience,
+  consultationFee,
+  departmentId,
+}) {
+  if (typeof name !== 'string' || name.trim().length < 2) {
+    return { ok: false, error: 'Doctor full name must be at least 2 characters.' }
+  }
+  if (typeof email !== 'string' || !EMAIL_PATTERN.test(email.trim())) {
+    return { ok: false, error: 'Please enter a valid demo email address.' }
+  }
+  if (typeof specialty !== 'string' || specialty.trim().length < 2) {
+    return { ok: false, error: 'Please specify a medical specialty.' }
+  }
+  const expNum = Number(experience)
+  if (!Number.isInteger(expNum) || expNum < 0 || expNum > 70) {
+    return { ok: false, error: 'Experience must be a whole number between 0 and 70 years.' }
+  }
+  const feeNum = Number(consultationFee)
+  if (!Number.isFinite(feeNum) || feeNum <= 0 || feeNum > 5000) {
+    return { ok: false, error: 'Consultation fee must be greater than 0 and up to 5000.' }
+  }
+  if (!departmentId || typeof departmentId !== 'string') {
+    return { ok: false, error: 'Please assign the doctor to a clinic department.' }
+  }
+  return { ok: true, error: null }
+}

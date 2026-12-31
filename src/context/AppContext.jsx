@@ -5,7 +5,15 @@ import {
   rescheduleAppointment as rescheduleStoredAppointment,
 } from '../services/appointmentService'
 import {
+  createDepartment as createStoredDepartment,
+  deleteDepartment as deleteStoredDepartment,
+  updateDepartment as updateStoredDepartment,
+} from '../services/departmentService'
+import {
+  createDoctor as createStoredDoctor,
+  deleteDoctor as deleteStoredDoctor,
   saveDoctorSchedule as saveStoredDoctorSchedule,
+  updateDoctor as updateStoredDoctor,
   updateDoctorAvailability as updateStoredDoctorAvailability,
 } from '../services/doctorService'
 import {
@@ -66,6 +74,7 @@ export function AppProvider({ children }) {
       if (result.partialWrite) {
         setAppData((prev) => ({
           ...prev,
+          ...(Array.isArray(result.users) ? { users: result.users } : {}),
           ...(Array.isArray(result.patients) ? { patients: result.patients } : {}),
           ...(Array.isArray(result.queueTokens) ? { queueTokens: result.queueTokens } : {}),
           ...(Array.isArray(result.appointments)
@@ -81,7 +90,9 @@ export function AppProvider({ children }) {
 
     setAppData((prev) => ({
       ...prev,
+      ...(Array.isArray(result.users) ? { users: result.users } : {}),
       ...(Array.isArray(result.doctors) ? { doctors: result.doctors } : {}),
+      ...(Array.isArray(result.departments) ? { departments: result.departments } : {}),
       ...(Array.isArray(result.schedules) ? { schedules: result.schedules } : {}),
       ...(Array.isArray(result.patients) ? { patients: result.patients } : {}),
       ...(Array.isArray(result.appointments) ? { appointments: result.appointments } : {}),
@@ -169,6 +180,36 @@ export function AppProvider({ children }) {
     [applyMutationResult]
   )
 
+  const createDoctor = useCallback(
+    (doctorData) => applyMutationResult(createStoredDoctor(doctorData)),
+    [applyMutationResult]
+  )
+
+  const updateDoctor = useCallback(
+    (doctorId, updates) => applyMutationResult(updateStoredDoctor(doctorId, updates)),
+    [applyMutationResult]
+  )
+
+  const deleteDoctor = useCallback(
+    (doctorId) => applyMutationResult(deleteStoredDoctor(doctorId)),
+    [applyMutationResult]
+  )
+
+  const createDepartment = useCallback(
+    (deptData) => applyMutationResult(createStoredDepartment(deptData)),
+    [applyMutationResult]
+  )
+
+  const updateDepartment = useCallback(
+    (deptId, updates) => applyMutationResult(updateStoredDepartment(deptId, updates)),
+    [applyMutationResult]
+  )
+
+  const deleteDepartment = useCallback(
+    (deptId) => applyMutationResult(deleteStoredDepartment(deptId)),
+    [applyMutationResult]
+  )
+
   const loginAsRole = useCallback(
     (role) => {
       const matched =
@@ -246,6 +287,12 @@ export function AppProvider({ children }) {
       startConsultation,
       completeConsultation,
       cancelQueueEntry,
+      createDoctor,
+      updateDoctor,
+      deleteDoctor,
+      createDepartment,
+      updateDepartment,
+      deleteDepartment,
     }),
     [
       currentUser,
@@ -270,6 +317,12 @@ export function AppProvider({ children }) {
       startConsultation,
       completeConsultation,
       cancelQueueEntry,
+      createDoctor,
+      updateDoctor,
+      deleteDoctor,
+      createDepartment,
+      updateDepartment,
+      deleteDepartment,
     ]
   )
 
