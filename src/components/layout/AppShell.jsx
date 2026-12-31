@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
-  Activity,
   AlertTriangle,
   BarChart3,
   Bell,
@@ -24,7 +23,7 @@ import {
 import { useApp } from '../../context/useApp'
 import useLocalStorage from '../../hooks/useLocalStorage'
 import { focusInitialElement, handleFocusTrapTabKey } from '../../utils/focusTrap'
-import { Button } from '../common'
+import { BrandLogo, Button } from '../common'
 import Footer from './Footer'
 
 const ROLE_NAV_ITEMS = {
@@ -182,9 +181,7 @@ function AppShell({ title, children }) {
             to="/"
             className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-white">
-              <Activity className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <BrandLogo />
             {!sidebarCollapsed && (
               <span className="truncate font-display text-lg font-bold tracking-tight text-white">
                 {clinicName}
@@ -261,9 +258,7 @@ function AppShell({ title, children }) {
           >
             <div className="flex items-center justify-between border-b border-slate-800 px-4 py-4">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-primary text-white">
-                  <Activity className="h-5 w-5" aria-hidden="true" />
-                </span>
+                <BrandLogo />
                 <span className="truncate font-display text-lg font-bold text-white">
                   {clinicName}
                 </span>

@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "node --test tests/phase2a.test.mjs tests/phase2b.test.mjs tests/phase2c.test.mjs tests/server-smoke.test.mjs tests/auth-rbac.test.mjs tests/validation.test.mjs",
     "preview": "vite preview",
+    "start": "node server/index.js",
     "server": "node server/index.js",
     "server:dev": "node --watch server/index.js",
     "create-admin": "node server/scripts/createAdmin.js",

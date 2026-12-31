@@ -1,3 +1,4 @@
+export { default as BrandLogo } from './BrandLogo'
 export { default as Button } from './Button'
 export { default as DashboardCard } from './DashboardCard'
 export { default as EmptyState } from './EmptyState'

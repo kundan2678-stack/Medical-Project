@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import {
-  Activity,
   AlertCircle,
   AlertTriangle,
   ArrowLeft,
@@ -25,7 +24,7 @@ import {
   createIndianMobileInputProps,
   createPersonNameInputProps,
 } from '../../utils/formInputGuards'
-import { Button, FormInput } from '../../components/common'
+import { BrandLogo, Button, FormInput } from '../../components/common'
 import Footer from '../../components/layout/Footer'
 
 /**
@@ -182,9 +181,7 @@ function LoginPage() {
               to="/"
               className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
-              <span className="flex h-9 w-9 items-center justify-center rounded-control bg-gradient-to-br from-primary via-accent to-secondary text-white shadow-sm shadow-primary/25">
-                <Activity className="h-5 w-5" aria-hidden="true" />
-              </span>
+              <BrandLogo />
               <span className="font-display text-lg font-bold text-navy">{clinicName}</span>
             </Link>
 

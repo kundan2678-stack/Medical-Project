@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Activity, Menu, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
-import { Button } from '../common'
+import { BrandLogo, Button } from '../common'
 
 const NAV_LINKS = [
   { label: 'Doctors', href: '#doctors-preview' },
@@ -35,9 +35,7 @@ function PublicNavbar({ onLoginClick }) {
           href="#top"
           className="flex items-center gap-2.5 rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-gradient-to-br from-primary via-accent to-secondary text-white shadow-sm shadow-primary/25">
-            <Activity className="h-5 w-5" aria-hidden="true" />
-          </span>
+          <BrandLogo />
           <span className="font-display text-lg font-bold tracking-tight text-navy">
             {clinicName}
           </span>

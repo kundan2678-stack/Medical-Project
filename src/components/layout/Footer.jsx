@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Activity, Clock, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react'
+import { Clock, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../../context/useApp'
-import { Button, Modal } from '../common'
+import { BrandLogo, Button, Modal } from '../common'
 
 /**
  * Clinic footer dynamically powered by MongoDB ClinicSettings, with working
@@ -204,9 +204,7 @@ function Footer({ compact = false }) {
           <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-3">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-control bg-primary text-white">
-                  <Activity className="h-5 w-5" aria-hidden="true" />
-                </span>
+                <BrandLogo />
                 <span className="font-display text-lg font-bold text-white">
                   {clinicName}
                 </span>
