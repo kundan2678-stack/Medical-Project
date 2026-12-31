@@ -4,8 +4,8 @@ import { Loader2 } from 'lucide-react'
 import { ErrorBoundary } from './components/common'
 import RoleRoute from './components/layout/RoleRoute'
 import { AppProvider } from './context/AppContext'
-import DemoLoginPage from './pages/public/DemoLoginPage'
 import LandingPage from './pages/public/LandingPage'
+import LoginPage from './pages/public/LoginPage'
 import NotFoundPage from './pages/public/NotFoundPage'
 
 const PatientDashboard = lazy(() => import('./pages/patient/PatientDashboard'))
@@ -21,6 +21,8 @@ const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'))
 const AdminDoctorsPage = lazy(() => import('./pages/admin/AdminDoctorsPage'))
 const AdminDepartmentsPage = lazy(() => import('./pages/admin/AdminDepartmentsPage'))
 const AdminAnalyticsPage = lazy(() => import('./pages/admin/AdminAnalyticsPage'))
+const AdminStaffPage = lazy(() => import('./pages/admin/AdminStaffPage'))
+const AdminSettingsPage = lazy(() => import('./pages/admin/AdminSettingsPage'))
 
 function PageLoadingFallback() {
   return (
@@ -49,11 +51,11 @@ function App() {
           <Suspense fallback={<PageLoadingFallback />}>
             <Routes>
               <Route path="/" element={<LandingRoute />} />
-              <Route path="/login" element={<DemoLoginPage />} />
+              <Route path="/login" element={<LoginPage />} />
               <Route
                 path="/patient"
                 element={
-                  <RoleRoute allowedRoles={['patient']}>
+                  <RoleRoute allowedRoles={['PATIENT']}>
                     <PatientDashboard />
                   </RoleRoute>
                 }
@@ -61,7 +63,7 @@ function App() {
               <Route
                 path="/patient/doctors"
                 element={
-                  <RoleRoute allowedRoles={['patient']}>
+                  <RoleRoute allowedRoles={['PATIENT']}>
                     <DoctorDirectoryPage />
                   </RoleRoute>
                 }
@@ -69,7 +71,7 @@ function App() {
               <Route
                 path="/patient/appointments"
                 element={
-                  <RoleRoute allowedRoles={['patient']}>
+                  <RoleRoute allowedRoles={['PATIENT']}>
                     <PatientAppointmentsPage />
                   </RoleRoute>
                 }
@@ -77,7 +79,7 @@ function App() {
               <Route
                 path="/doctor"
                 element={
-                  <RoleRoute allowedRoles={['doctor']}>
+                  <RoleRoute allowedRoles={['DOCTOR']}>
                     <DoctorDashboard />
                   </RoleRoute>
                 }
@@ -85,7 +87,7 @@ function App() {
               <Route
                 path="/doctor/schedule"
                 element={
-                  <RoleRoute allowedRoles={['doctor']}>
+                  <RoleRoute allowedRoles={['DOCTOR']}>
                     <DoctorSchedulePage />
                   </RoleRoute>
                 }
@@ -93,7 +95,7 @@ function App() {
               <Route
                 path="/doctor/queue"
                 element={
-                  <RoleRoute allowedRoles={['doctor']}>
+                  <RoleRoute allowedRoles={['DOCTOR']}>
                     <DoctorQueuePage />
                   </RoleRoute>
                 }
@@ -101,7 +103,7 @@ function App() {
               <Route
                 path="/receptionist"
                 element={
-                  <RoleRoute allowedRoles={['receptionist']}>
+                  <RoleRoute allowedRoles={['RECEPTIONIST']}>
                     <ReceptionistDashboard />
                   </RoleRoute>
                 }
@@ -109,7 +111,7 @@ function App() {
               <Route
                 path="/receptionist/queue"
                 element={
-                  <RoleRoute allowedRoles={['receptionist']}>
+                  <RoleRoute allowedRoles={['RECEPTIONIST']}>
                     <ReceptionistQueuePage />
                   </RoleRoute>
                 }
@@ -117,7 +119,7 @@ function App() {
               <Route
                 path="/receptionist/walk-in"
                 element={
-                  <RoleRoute allowedRoles={['receptionist']}>
+                  <RoleRoute allowedRoles={['RECEPTIONIST']}>
                     <WalkInRegistrationPage />
                   </RoleRoute>
                 }
@@ -125,7 +127,7 @@ function App() {
               <Route
                 path="/admin"
                 element={
-                  <RoleRoute allowedRoles={['admin']}>
+                  <RoleRoute allowedRoles={['ADMIN']}>
                     <AdminDashboard />
                   </RoleRoute>
                 }
@@ -133,7 +135,7 @@ function App() {
               <Route
                 path="/admin/doctors"
                 element={
-                  <RoleRoute allowedRoles={['admin']}>
+                  <RoleRoute allowedRoles={['ADMIN']}>
                     <AdminDoctorsPage />
                   </RoleRoute>
                 }
@@ -141,16 +143,32 @@ function App() {
               <Route
                 path="/admin/departments"
                 element={
-                  <RoleRoute allowedRoles={['admin']}>
+                  <RoleRoute allowedRoles={['ADMIN']}>
                     <AdminDepartmentsPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/staff"
+                element={
+                  <RoleRoute allowedRoles={['ADMIN']}>
+                    <AdminStaffPage />
                   </RoleRoute>
                 }
               />
               <Route
                 path="/admin/analytics"
                 element={
-                  <RoleRoute allowedRoles={['admin']}>
+                  <RoleRoute allowedRoles={['ADMIN']}>
                     <AdminAnalyticsPage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/settings"
+                element={
+                  <RoleRoute allowedRoles={['ADMIN']}>
+                    <AdminSettingsPage />
                   </RoleRoute>
                 }
               />

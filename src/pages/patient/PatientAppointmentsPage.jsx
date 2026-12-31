@@ -28,6 +28,7 @@ function PatientAppointmentsPage() {
     departments,
     schedules,
     appointments,
+    occupiedSlots,
     queueTokens,
   } = useApp()
   const todayIso = useCurrentDate()
@@ -231,7 +232,7 @@ function PatientAppointmentsPage() {
         appointment={rescheduleAppt}
         doctor={rescheduleAppt ? doctorsById.get(rescheduleAppt.doctorId) ?? null : null}
         schedules={schedules}
-        appointments={appointments}
+        appointments={occupiedSlots}
         onRescheduled={(updated) =>
           setFeedbackMessage(
             `Appointment rescheduled to ${updated.date} at ${updated.time}.`

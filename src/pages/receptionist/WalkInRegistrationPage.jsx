@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom'
 import { AlertCircle, CheckCircle2, Ticket, UserPlus } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import useCurrentDate from '../../hooks/useCurrentDate'
-import { validateWalkInInput } from '../../utils/validation'
+import { normalizePersonName, validateWalkInInput } from '../../utils/validation'
+import { createAgeInputProps } from '../../utils/ageInput'
+import {
+  createIndianMobileInputProps,
+  createPersonNameInputProps,
+} from '../../utils/formInputGuards'
 import { Button, FormInput } from '../../components/common'
 import AppShell from '../../components/layout/AppShell'
 
@@ -14,16 +19,28 @@ function WalkInRegistrationPage() {
   const { doctors, schedules, registerWalkIn } = useApp()
   const todayIso = useCurrentDate()
   const genderId = useId()
+  const genderErrorId = useId()
   const doctorSelectId = useId()
+  const doctorErrorId = useId()
 
   const [name, setName] = useState('')
   const [age, setAge] = useState('')
   const [phone, setPhone] = useState('')
-  const [gender, setGender] = useState('Female')
+  const [gender, setGender] = useState('')
   const [doctorId, setDoctorId] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
   const [formError, setFormError] = useState('')
   const [createdResult, setCreatedResult] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
 
   const closedDoctorIdsToday = useMemo(() => {
     const closed = new Set()
@@ -41,20 +58,39 @@ function WalkInRegistrationPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault()
+    if (submitting) return
     setFormError('')
+    setFieldErrors({})
     setCreatedResult(null)
 
-    const validation = validateWalkInInput({ name, age, phone, gender, doctorId })
+    const normalizedName = normalizePersonName(name)
+    const validation = validateWalkInInput({
+      name: normalizedName,
+      age,
+      phone: phone.trim(),
+      gender,
+      doctorId,
+    })
     if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors)
       setFormError(validation.error)
       return
     }
 
     setSubmitting(true)
     try {
-      const result = await registerWalkIn({ name, age, phone, gender, doctorId })
+      const result = await registerWalkIn({
+        name: normalizedName,
+        age: Number(age),
+        phone: phone.trim(),
+        gender,
+        doctorId,
+      })
 
       if (!result.ok) {
+        if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
+          setFieldErrors(result.fieldErrors)
+        }
         setFormError(result.error)
         return
       }
@@ -63,11 +99,17 @@ function WalkInRegistrationPage() {
       setName('')
       setAge('')
       setPhone('')
+      setGender('')
       setDoctorId('')
     } finally {
       setSubmitting(false)
     }
   }
+
+  const livePhoneHint =
+    phone.length > 0 && /^[0-5]/.test(phone)
+      ? 'Mobile number must start with 6, 7, 8, or 9.'
+      : ''
 
   return (
     <AppShell title="Walk-In Registration">
@@ -76,11 +118,11 @@ function WalkInRegistrationPage() {
           <div className="flex items-center gap-2">
             <UserPlus className="h-5 w-5 text-secondary" aria-hidden="true" />
             <h2 className="font-display text-lg font-bold text-navy">
-              Register Fictional Walk-In Patient
+              Register Walk-In Patient
             </h2>
           </div>
           <p className="text-sm text-text-muted">
-            Creates a fictional walk-in patient record, adds a today&apos;s{' '}
+            Creates a walk-in patient record, adds a today&apos;s{' '}
             <strong>Waiting</strong> visit, and assigns the next sequential daily token.
             Unavailable or closed-today doctors are rejected automatically.
           </p>
@@ -125,30 +167,37 @@ function WalkInRegistrationPage() {
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <FormInput
-              label="Full Name (Fictional)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              label="Full Name"
               required
-              placeholder="e.g., Alex Mercer"
+              placeholder="Patient full name"
+              error={fieldErrors.name}
+              {...createPersonNameInputProps(name, (val) => {
+                setName(val)
+                clearFieldError('name')
+              })}
             />
             <FormInput
               label="Age"
-              type="number"
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
               required
-              placeholder="e.g., 32"
+              placeholder="1–120"
+              error={fieldErrors.age}
+              {...createAgeInputProps(age, (val) => {
+                setAge(val)
+                clearFieldError('age')
+              })}
             />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormInput
-              label="Demo Phone"
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              label="Mobile Number (10 digits)"
               required
-              placeholder="e.g., 555-0188"
+              placeholder="10-digit Indian mobile"
+              error={fieldErrors.phone || livePhoneHint}
+              {...createIndianMobileInputProps(phone, (val) => {
+                setPhone(val)
+                clearFieldError('phone')
+              })}
             />
 
             <div className="space-y-1.5">
@@ -161,13 +210,35 @@ function WalkInRegistrationPage() {
               <select
                 id={genderId}
                 value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="w-full rounded-control border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
+                onChange={(e) => {
+                  setGender(e.target.value)
+                  clearFieldError('gender')
+                }}
+                required
+                aria-invalid={Boolean(fieldErrors.gender)}
+                aria-describedby={fieldErrors.gender ? genderErrorId : undefined}
+                className={`w-full rounded-control border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 ${
+                  fieldErrors.gender
+                    ? 'border-error focus:border-error focus:ring-error/25'
+                    : 'border-border focus:border-primary focus:ring-primary/25'
+                }`}
               >
+                <option value="" disabled>
+                  Select gender
+                </option>
                 <option value="Female">Female</option>
                 <option value="Male">Male</option>
                 <option value="Other">Other</option>
               </select>
+              {fieldErrors.gender && (
+                <p
+                  id={genderErrorId}
+                  role="alert"
+                  className="text-xs font-medium text-error"
+                >
+                  {fieldErrors.gender}
+                </p>
+              )}
             </div>
           </div>
 
@@ -181,8 +252,18 @@ function WalkInRegistrationPage() {
             <select
               id={doctorSelectId}
               value={doctorId}
-              onChange={(e) => setDoctorId(e.target.value)}
-              className="w-full rounded-control border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
+              onChange={(e) => {
+                setDoctorId(e.target.value)
+                clearFieldError('doctorId')
+              }}
+              required
+              aria-invalid={Boolean(fieldErrors.doctorId)}
+              aria-describedby={fieldErrors.doctorId ? doctorErrorId : undefined}
+              className={`w-full rounded-control border bg-surface px-3.5 py-2.5 text-sm text-text-primary focus:outline-none focus:ring-2 ${
+                fieldErrors.doctorId
+                  ? 'border-error focus:border-error focus:ring-error/25'
+                  : 'border-border focus:border-primary focus:ring-primary/25'
+              }`}
             >
               <option value="">Select a doctor for today...</option>
               {doctors.map((doc) => {
@@ -199,13 +280,22 @@ function WalkInRegistrationPage() {
                 )
               })}
             </select>
+            {fieldErrors.doctorId && (
+              <p
+                id={doctorErrorId}
+                role="alert"
+                className="text-xs font-medium text-error"
+              >
+                {fieldErrors.doctorId}
+              </p>
+            )}
             <p className="text-xs text-text-muted">
               Selecting an Unavailable or Closed Today doctor will show a clear
               validation error rather than creating a walk-in.
             </p>
           </div>
 
-          {formError && (
+          {formError && Object.keys(fieldErrors).length === 0 && (
             <div
               role="alert"
               className="flex items-start gap-2 rounded-control border border-error/30 bg-error/10 px-3.5 py-2.5 text-xs font-medium text-error"
@@ -222,7 +312,12 @@ function WalkInRegistrationPage() {
             >
               Back to Queue
             </Link>
-            <Button type="submit" variant="primary" loading={submitting}>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={submitting}
+              disabled={submitting}
+            >
               Register Walk-In &amp; Issue Token
             </Button>
           </div>

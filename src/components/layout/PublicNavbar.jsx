@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Activity, Menu, X } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useApp } from '../../context/useApp'
 import { Button } from '../common'
 
 const NAV_LINKS = [
@@ -10,14 +12,20 @@ const NAV_LINKS = [
 ]
 
 /**
- * Sticky public top navigation bar with responsive mobile menu.
+ * Sticky frosted public top navigation bar with responsive mobile menu.
  */
-function PublicNavbar({ onDemoLoginClick }) {
+function PublicNavbar({ onLoginClick }) {
+  const { clinicSettings, currentUser } = useApp()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  const handleDemoClick = () => {
+  const clinicName = clinicSettings?.clinicName?.trim() || 'MediQueue'
+  const dashboardPath = currentUser
+    ? `/${String(currentUser.role).toLowerCase()}`
+    : null
+
+  const handlePrimaryClick = () => {
     setMobileMenuOpen(false)
-    onDemoLoginClick?.()
+    onLoginClick?.()
   }
 
   return (
@@ -31,7 +39,7 @@ function PublicNavbar({ onDemoLoginClick }) {
             <Activity className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="font-display text-lg font-bold tracking-tight text-navy">
-            MediQueue
+            {clinicName}
           </span>
         </a>
 
@@ -48,14 +56,23 @@ function PublicNavbar({ onDemoLoginClick }) {
         </nav>
 
         <div className="hidden items-center md:flex">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleDemoClick}
-            className="bg-gradient-to-r from-primary to-blue-700 shadow-sm shadow-primary/25 hover:from-primary/95 hover:to-blue-800"
-          >
-            Demo Login
-          </Button>
+          {dashboardPath ? (
+            <Link
+              to={dashboardPath}
+              className="inline-flex items-center justify-center rounded-control bg-gradient-to-r from-primary to-blue-700 px-3.5 py-1.5 text-xs font-medium text-white shadow-sm shadow-primary/25 transition-colors hover:from-primary/95 hover:to-blue-800"
+            >
+              Open Dashboard
+            </Link>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={handlePrimaryClick}
+              className="bg-gradient-to-r from-primary to-blue-700 shadow-sm shadow-primary/25 hover:from-primary/95 hover:to-blue-800"
+            >
+              Sign In
+            </Button>
+          )}
         </div>
 
         <button
@@ -92,13 +109,23 @@ function PublicNavbar({ onDemoLoginClick }) {
             ))}
           </nav>
           <div className="mt-3 border-t border-border pt-3">
-            <Button
-              variant="primary"
-              onClick={handleDemoClick}
-              className="w-full bg-gradient-to-r from-primary to-blue-700 shadow-sm shadow-primary/25"
-            >
-              Demo Login
-            </Button>
+            {dashboardPath ? (
+              <Link
+                to={dashboardPath}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex w-full items-center justify-center rounded-control bg-gradient-to-r from-primary to-blue-700 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-primary/25"
+              >
+                Open Dashboard
+              </Link>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={handlePrimaryClick}
+                className="w-full bg-gradient-to-r from-primary to-blue-700 shadow-sm shadow-primary/25"
+              >
+                Sign In
+              </Button>
+            )}
           </div>
         </div>
       )}

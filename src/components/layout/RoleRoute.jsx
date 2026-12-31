@@ -4,9 +4,7 @@ import { useApp } from '../../context/useApp'
 import Button from '../common/Button'
 
 /**
- * Client-side demonstration route guard.
- * Waits for initial `/api/bootstrap` hydration, surfaces retry UI if unreachable,
- * redirects unselected visitors to `/login`, and routes mismatched roles home.
+ * Authenticated route guard enforcing active session and role-based access control.
  */
 function RoleRoute({ allowedRoles = [], children }) {
   const { isLoading, currentUser, storageError, retryBootstrap } = useApp()
@@ -20,7 +18,7 @@ function RoleRoute({ allowedRoles = [], children }) {
       >
         <div className="flex items-center gap-2.5 rounded-card border border-border bg-surface px-5 py-3 text-sm font-medium shadow-card">
           <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
-          <span>Connecting to MediQueue clinic data...</span>
+          <span>Verifying session &amp; loading clinic data...</span>
         </div>
       </div>
     )
@@ -49,7 +47,7 @@ function RoleRoute({ allowedRoles = [], children }) {
               to="/login"
               className="rounded-control border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-text-primary hover:bg-background"
             >
-              Go to Demo Login
+              Go to Sign In
             </Link>
           </div>
         </div>
@@ -61,8 +59,10 @@ function RoleRoute({ allowedRoles = [], children }) {
     return <Navigate to="/login" replace state={{ from: location }} />
   }
 
-  if (allowedRoles.length > 0 && !allowedRoles.includes(currentUser.role)) {
-    return <Navigate to={`/${currentUser.role}`} replace />
+  const normalizedRole = String(currentUser.role).toUpperCase()
+  const normalizedAllowed = allowedRoles.map((role) => String(role).toUpperCase())
+  if (normalizedAllowed.length > 0 && !normalizedAllowed.includes(normalizedRole)) {
+    return <Navigate to={`/${normalizedRole.toLowerCase()}`} replace />
   }
 
   return children

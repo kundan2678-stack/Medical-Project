@@ -1,10 +1,10 @@
 export class AppError extends Error {
-  constructor(statusCode, message, code = undefined, details = undefined) {
+  constructor(statusCode, message, code = undefined, fieldErrors = undefined) {
     super(message)
     this.name = 'AppError'
     this.statusCode = statusCode
     this.code = code
-    this.details = details
+    this.fieldErrors = fieldErrors
   }
 }
 
@@ -39,6 +39,7 @@ export function stripMongoFields(doc) {
   const plain = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc }
   delete plain._id
   delete plain.__v
+  delete plain.passwordHash
   return plain
 }
 

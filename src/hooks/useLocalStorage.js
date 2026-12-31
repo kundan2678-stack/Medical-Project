@@ -2,8 +2,7 @@ import { useCallback, useState } from 'react'
 
 /**
  * React hook for non-domain UI preferences (e.g., `mediqueue:ui:sidebar_collapsed`).
- * Do NOT use this hook for clinic/domain data—all `mediqueue:v1:*` domain persistence
- * belongs exclusively in `src/services/storageService.js`.
+ * Clinic records and auth tokens are managed separately via `apiService.js` and `authStorage.js`.
  */
 function useLocalStorage(key, initialValue) {
   const [storedValue, setStoredValue] = useState(() => {

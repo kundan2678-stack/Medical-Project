@@ -14,6 +14,7 @@ function BookingFormBody({ doctor, departmentName, schedules, appointments, onCl
 
   const handleConfirm = async (event) => {
     event.preventDefault()
+    if (submitting) return
     if (!selectedTime) {
       setError('Please select an open time slot before confirming.')
       return
@@ -99,7 +100,7 @@ function BookingFormBody({ doctor, departmentName, schedules, appointments, onCl
           type="submit"
           variant="primary"
           loading={submitting}
-          disabled={!doctor.available || !selectedTime}
+          disabled={!doctor.available || !selectedTime || submitting}
         >
           Confirm Booking
         </Button>

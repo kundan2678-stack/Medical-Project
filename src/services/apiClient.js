@@ -1,3 +1,5 @@
+import { clearAuthToken, getAuthToken } from './authStorage.js'
+
 export class ApiError extends Error {
   constructor(
     message,
@@ -9,7 +11,14 @@ export class ApiError extends Error {
     this.code = code
     this.isNetworkError = isNetworkError
     this.payload = payload
+    this.fieldErrors = payload?.fieldErrors ?? null
   }
+}
+
+let unauthorizedHandler = null
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null
 }
 
 export function normalizeApiBaseUrl(rawBaseUrl) {
@@ -34,6 +43,9 @@ export async function apiRequest(
     body,
     headers = {},
     signal,
+    skipAuth = false,
+    skipUnauthorizedHandler = false,
+    tokenOverride,
     baseUrl = getDefaultBaseUrl(),
     fetchImpl = globalThis.fetch,
   } = {}
@@ -51,6 +63,14 @@ export async function apiRequest(
     Accept: 'application/json',
     ...headers,
   }
+
+  if (!skipAuth) {
+    const token = tokenOverride ?? getAuthToken()
+    if (token && !requestHeaders.Authorization) {
+      requestHeaders.Authorization = `Bearer ${token}`
+    }
+  }
+
   const init = {
     method,
     headers: requestHeaders,
@@ -70,7 +90,7 @@ export async function apiRequest(
       throw err
     }
     throw new ApiError(
-      'Unable to reach the MediQueue backend server. Make sure Express is running (`npm run server:dev`) and try again.',
+      'Unable to reach the MediQueue server. Verify that the API service is running and try again.',
       {
         status: 0,
         code: 'NETWORK_ERROR',
@@ -108,6 +128,11 @@ export async function apiRequest(
         isNetworkError: true,
       }
     )
+  }
+
+  if (response.status === 401 && !skipUnauthorizedHandler) {
+    clearAuthToken()
+    unauthorizedHandler?.(payload)
   }
 
   if (!response.ok || !payload || payload.ok === false) {

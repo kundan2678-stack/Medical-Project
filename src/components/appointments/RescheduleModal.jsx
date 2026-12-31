@@ -14,6 +14,7 @@ function RescheduleFormBody({ appointment, doctor, schedules, appointments, onCl
 
   const handleConfirm = async (event) => {
     event.preventDefault()
+    if (submitting) return
     if (!selectedTime) {
       setError('Please select a new time slot.')
       return
@@ -89,7 +90,7 @@ function RescheduleFormBody({ appointment, doctor, schedules, appointments, onCl
           type="submit"
           variant="primary"
           loading={submitting}
-          disabled={!selectedTime}
+          disabled={!selectedTime || submitting}
         >
           Save New Slot
         </Button>

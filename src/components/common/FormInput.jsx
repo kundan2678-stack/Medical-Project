@@ -5,6 +5,7 @@ import { useId } from 'react'
  */
 function FormInput({
   label,
+  hideLabel = false,
   type = 'text',
   value,
   onChange,
@@ -15,6 +16,16 @@ function FormInput({
   name,
   disabled = false,
   className = '',
+  min,
+  max,
+  step,
+  maxLength,
+  inputMode,
+  autoComplete,
+  onKeyDown,
+  onPaste,
+  onWheel,
+  ...rest
 }) {
   const generatedId = useId()
   const inputId = id || generatedId
@@ -26,10 +37,12 @@ function FormInput({
       {label && (
         <label
           htmlFor={inputId}
-          className="block text-sm font-medium text-text-primary"
+          className={
+            hideLabel ? 'sr-only' : 'block text-sm font-medium text-text-primary'
+          }
         >
           {label}
-          {required && (
+          {!hideLabel && required && (
             <span className="ml-1 text-error" aria-hidden="true">
               *
             </span>
@@ -45,8 +58,18 @@ function FormInput({
         required={required}
         disabled={disabled}
         placeholder={placeholder}
+        min={min}
+        max={max}
+        step={step}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        autoComplete={autoComplete}
+        onKeyDown={onKeyDown}
+        onPaste={onPaste}
+        onWheel={onWheel}
         aria-invalid={hasError}
         aria-describedby={hasError ? errorId : undefined}
+        {...rest}
         className={`w-full rounded-control border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 transition-colors focus:outline-none focus:ring-2 disabled:cursor-not-allowed disabled:bg-background disabled:opacity-70 ${
           hasError
             ? 'border-error focus:border-error focus:ring-error/25'

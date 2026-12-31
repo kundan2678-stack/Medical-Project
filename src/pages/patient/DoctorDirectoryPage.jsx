@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, Stethoscope, X } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 import useCurrentDate from '../../hooks/useCurrentDate'
-import { filterAndSortDoctors } from '../../services/doctorService'
+import { filterAndSortDoctors } from '../../utils/doctorRules'
 import { getSlotBreakdownForDoctor } from '../../utils/appointmentRules'
 import { formatDisplayDate, formatTimeSlotLabel } from '../../utils/dateHelpers'
 import { EmptyState, SearchBar } from '../../components/common'
@@ -17,7 +17,7 @@ import AppShell from '../../components/layout/AppShell'
  * doctor profile inspection, and live appointment booking.
  */
 function DoctorDirectoryPage() {
-  const { doctors, departments, schedules, appointments } = useApp()
+  const { doctors, departments, schedules, occupiedSlots } = useApp()
   const todayIso = useCurrentDate()
 
   const [searchQuery, setSearchQuery] = useState('')
@@ -61,8 +61,8 @@ function DoctorDirectoryPage() {
               Clinic Doctor Directory
             </h2>
             <p className="mt-0.5 text-sm text-text-muted">
-              Search fictional specialists by name or specialty, filter by department, and
-              book an open slot.
+              Search specialists by name or specialty, filter by department, and book an
+              open slot.
             </p>
           </div>
           <span className="rounded-sm-token bg-background px-3 py-1 text-xs font-semibold text-text-muted">
@@ -173,10 +173,18 @@ function DoctorDirectoryPage() {
       {filteredDoctors.length === 0 ? (
         <EmptyState
           icon={Stethoscope}
-          title="No doctors match your filters"
-          description="Try adjusting your search keywords, department, or availability filter."
-          actionLabel="Reset Filters"
-          onAction={handleResetFilters}
+          title={
+            doctors.length === 0
+              ? 'No specialists listed yet'
+              : 'No doctors match your filters'
+          }
+          description={
+            doctors.length === 0
+              ? 'Clinic doctors will appear here once added by your administrator.'
+              : 'Try adjusting your search keywords, department, or availability filter.'
+          }
+          actionLabel={doctors.length > 0 ? 'Reset Filters' : undefined}
+          onAction={doctors.length > 0 ? handleResetFilters : undefined}
         />
       ) : (
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -186,7 +194,7 @@ function DoctorDirectoryPage() {
               doctor,
               date: todayIso,
               schedules,
-              appointments,
+              appointments: occupiedSlots,
             })
 
             return (
@@ -211,7 +219,7 @@ function DoctorDirectoryPage() {
           profileDoctor ? departmentsById.get(profileDoctor.departmentId) ?? null : null
         }
         schedules={schedules}
-        appointments={appointments}
+        appointments={occupiedSlots}
         onBook={setBookingDoctor}
       />
 
@@ -225,7 +233,7 @@ function DoctorDirectoryPage() {
             : ''
         }
         schedules={schedules}
-        appointments={appointments}
+        appointments={occupiedSlots}
         onBooked={setBookedConfirmation}
       />
     </AppShell>

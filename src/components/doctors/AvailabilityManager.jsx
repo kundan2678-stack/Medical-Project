@@ -286,6 +286,7 @@ function AvailabilityManager({ doctor }) {
             max={maxIso}
             value={selectedDate}
             onChange={(e) => {
+              if (!e.target.value) return
               setSelectedDate(e.target.value)
               setFeedback(null)
             }}

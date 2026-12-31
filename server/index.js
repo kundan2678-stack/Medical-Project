@@ -1,13 +1,15 @@
 import 'dotenv/config'
 import { createApp } from './app.js'
 import { connectDB, disconnectDB } from './config/db.js'
-import { seedIfEmpty } from './seed/seedDatabase.js'
+import { validateServerEnv } from './config/env.js'
+import { ensureClinicSettings } from './services/settingsService.js'
 
 const PORT = Number(process.env.PORT) || 5000
 
 async function startServer() {
+  validateServerEnv()
   await connectDB()
-  await seedIfEmpty()
+  await ensureClinicSettings()
 
   const app = createApp()
   const server = app.listen(PORT, () => {

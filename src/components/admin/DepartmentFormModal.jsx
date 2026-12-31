@@ -1,38 +1,60 @@
 import { useId, useState } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { useApp } from '../../context/useApp'
-import { validateDepartmentInput } from '../../utils/validation'
+import { normalizePersonName, validateDepartmentInput } from '../../utils/validation'
 import { Button, FormInput, Modal } from '../common'
 
 function DepartmentFormBody({ department, onClose, onSaved }) {
   const { createDepartment, updateDepartment } = useApp()
   const descId = useId()
+  const descErrorId = useId()
   const activeId = useId()
 
   const isEditing = Boolean(department)
   const [name, setName] = useState(department?.name ?? '')
   const [description, setDescription] = useState(department?.description ?? '')
   const [isActive, setIsActive] = useState(department?.isActive ?? true)
+  const [fieldErrors, setFieldErrors] = useState({})
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+  }
+
   const handleSubmit = async (event) => {
     event.preventDefault()
-    const payload = { name, description, isActive }
+    if (submitting) return
+    setError('')
+    setFieldErrors({})
+
+    const payload = {
+      name: normalizePersonName(name),
+      description: description.trim(),
+      isActive,
+    }
     const validation = validateDepartmentInput(payload)
     if (!validation.ok) {
+      setFieldErrors(validation.fieldErrors)
       setError(validation.error)
       return
     }
 
     setSubmitting(true)
-    setError('')
     try {
       const result = isEditing
         ? await updateDepartment(department.id, payload)
         : await createDepartment(payload)
 
       if (!result.ok) {
+        if (result.fieldErrors && Object.keys(result.fieldErrors).length > 0) {
+          setFieldErrors(result.fieldErrors)
+        }
         setError(result.error)
         return
       }
@@ -49,7 +71,12 @@ function DepartmentFormBody({ department, onClose, onSaved }) {
       <FormInput
         label="Department Name"
         value={name}
-        onChange={(e) => setName(e.target.value)}
+        maxLength={60}
+        onChange={(e) => {
+          setName(e.target.value)
+          clearFieldError('name')
+        }}
+        error={fieldErrors.name}
         required
         placeholder="e.g., Neurology"
       />
@@ -61,12 +88,27 @@ function DepartmentFormBody({ department, onClose, onSaved }) {
         <textarea
           id={descId}
           rows={3}
+          maxLength={300}
           required
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value)
+            clearFieldError('description')
+          }}
+          aria-invalid={Boolean(fieldErrors.description)}
+          aria-describedby={fieldErrors.description ? descErrorId : undefined}
           placeholder="Short summary of services offered by this department..."
-          className="w-full rounded-control border border-border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/25"
+          className={`w-full rounded-control border bg-surface px-3.5 py-2.5 text-sm text-text-primary placeholder:text-text-muted/70 focus:outline-none focus:ring-2 ${
+            fieldErrors.description
+              ? 'border-error focus:border-error focus:ring-error/25'
+              : 'border-border focus:border-primary focus:ring-primary/25'
+          }`}
         />
+        {fieldErrors.description && (
+          <p id={descErrorId} role="alert" className="text-xs font-medium text-error">
+            {fieldErrors.description}
+          </p>
+        )}
       </div>
 
       <label
@@ -83,7 +125,7 @@ function DepartmentFormBody({ department, onClose, onSaved }) {
         <span>Department is active</span>
       </label>
 
-      {error && (
+      {error && Object.keys(fieldErrors).length === 0 && (
         <div
           role="alert"
           className="flex items-start gap-2 rounded-control border border-error/30 bg-error/10 px-3 py-2 text-xs font-medium text-error"
@@ -97,7 +139,12 @@ function DepartmentFormBody({ department, onClose, onSaved }) {
         <Button variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" loading={submitting}>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={submitting}
+          disabled={submitting}
+        >
           {isEditing ? 'Save Changes' : 'Create Department'}
         </Button>
       </div>

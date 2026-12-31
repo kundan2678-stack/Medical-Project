@@ -1,5 +1,9 @@
 import express from 'express'
-import { validateDepartmentInput } from '../../src/utils/validation.js'
+import {
+  normalizePersonName,
+  validateDepartmentInput,
+} from '../../src/utils/validation.js'
+import { requireAuth, requireRole } from '../middleware/auth.js'
 import { Appointment, Department, Doctor } from '../models/index.js'
 import {
   AppError,
@@ -24,14 +28,21 @@ router.get(
 
 router.post(
   '/',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const { name, description, isActive = true } = req.body ?? {}
-    const validation = validateDepartmentInput({ name, description })
+    const validation = validateDepartmentInput({ name, description, isActive })
     if (!validation.ok) {
-      throw new AppError(400, validation.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        validation.error,
+        'VALIDATION_ERROR',
+        validation.fieldErrors
+      )
     }
 
-    const trimmedName = name.trim()
+    const trimmedName = normalizePersonName(name)
     const duplicate = await Department.findOne({
       name: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i'),
     }).lean()
@@ -47,7 +58,7 @@ router.post(
       id: createEntityId('dept'),
       name: trimmedName,
       description: description.trim(),
-      isActive: Boolean(isActive),
+      isActive,
     })
 
     return sendOk(res, stripMongoFields(created), 201, { warning: null })
@@ -56,6 +67,8 @@ router.post(
 
 router.patch(
   '/:id',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const departmentId = req.params.id
     const existing = await Department.findOne({ id: departmentId }).lean()
@@ -67,18 +80,23 @@ router.patch(
     const nextName = body.name === undefined ? existing.name : body.name
     const nextDescription =
       body.description === undefined ? existing.description : body.description
-    const nextIsActive =
-      body.isActive === undefined ? existing.isActive : Boolean(body.isActive)
+    const nextIsActive = body.isActive === undefined ? existing.isActive : body.isActive
 
     const validation = validateDepartmentInput({
       name: nextName,
       description: nextDescription,
+      isActive: nextIsActive,
     })
     if (!validation.ok) {
-      throw new AppError(400, validation.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        validation.error,
+        'VALIDATION_ERROR',
+        validation.fieldErrors
+      )
     }
 
-    const trimmedName = nextName.trim()
+    const trimmedName = normalizePersonName(nextName)
     const duplicate = await Department.findOne({
       id: { $ne: departmentId },
       name: new RegExp(`^${escapeRegex(trimmedName)}$`, 'i'),
@@ -117,6 +135,8 @@ router.patch(
 
 router.delete(
   '/:id',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const departmentId = req.params.id
     const existing = await Department.findOne({ id: departmentId }, { _id: 0 }).lean()

@@ -91,15 +91,17 @@ function DoctorProfileModal({
                 ${doctor.consultationFee}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 text-text-muted">
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                Demo Email
-              </span>
-              <span className="truncate font-mono text-[11px] text-text-primary">
-                {doctor.email}
-              </span>
-            </div>
+            {doctor.email && (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 text-text-muted">
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  Email
+                </span>
+                <span className="truncate font-mono text-[11px] text-text-primary">
+                  {doctor.email}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 

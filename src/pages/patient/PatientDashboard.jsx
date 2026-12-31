@@ -30,6 +30,7 @@ function PatientDashboard() {
     departments,
     schedules,
     appointments,
+    occupiedSlots,
     queueTokens,
   } = useApp()
   const todayIso = useCurrentDate()
@@ -103,7 +104,7 @@ function PatientDashboard() {
           title="Total Appointments"
           value={myAppointments.length}
           icon={CalendarCheck}
-          description="All fictional visits"
+          description="All recorded visits"
           color="primary"
         />
         <DashboardCard
@@ -253,7 +254,7 @@ function PatientDashboard() {
         appointment={rescheduleAppt}
         doctor={rescheduleAppt ? doctorsById.get(rescheduleAppt.doctorId) ?? null : null}
         schedules={schedules}
-        appointments={appointments}
+        appointments={occupiedSlots}
       />
 
       <CancelAppointmentModal

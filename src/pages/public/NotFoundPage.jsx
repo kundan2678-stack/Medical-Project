@@ -3,8 +3,8 @@ import { AlertCircle, ArrowLeft, LayoutDashboard, LogIn } from 'lucide-react'
 import { useApp } from '../../context/useApp'
 
 /**
- * Fallback 404 route offering direct navigation back to the active role dashboard,
- * Landing Page, or Demo Login.
+ * Fallback 404 route offering direct navigation back to the active workspace,
+ * Landing Page, or Sign In.
  */
 function NotFoundPage() {
   const { currentUser } = useApp()
@@ -22,13 +22,13 @@ function NotFoundPage() {
           We couldn&apos;t find that page
         </h1>
         <p className="mt-2 text-sm text-text-muted">
-          The route you requested does not exist in MediQueue.
+          The route you requested does not exist.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           {currentUser && (
             <Link
-              to={`/${currentUser.role}`}
+              to={`/${String(currentUser.role).toLowerCase()}`}
               className="inline-flex items-center gap-1.5 rounded-control bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90"
             >
               <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
@@ -42,17 +42,15 @@ function NotFoundPage() {
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             <span>Landing Page</span>
           </Link>
-          <Link
-            to="/login"
-            className={`inline-flex items-center gap-1.5 rounded-control px-4 py-2 text-sm font-medium ${
-              currentUser
-                ? 'border border-border bg-surface text-text-primary hover:bg-background'
-                : 'bg-primary text-white hover:bg-primary/90'
-            }`}
-          >
-            <LogIn className="h-4 w-4" aria-hidden="true" />
-            <span>{currentUser ? 'Switch Role' : 'Demo Login'}</span>
-          </Link>
+          {!currentUser && (
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 rounded-control bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>Sign In</span>
+            </Link>
+          )}
         </div>
       </div>
     </div>

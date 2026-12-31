@@ -19,19 +19,32 @@ export function errorHandler(err, _req, res, _next) {
   }
 
   if (err.name === 'AppError' || typeof err.statusCode === 'number') {
-    const extra = err.rollbackError ? { rollbackError: err.rollbackError } : {}
+    const isValidation = err.statusCode === 400 || err.code === 'VALIDATION_ERROR'
+    const extra = {
+      ...(err.rollbackError ? { rollbackError: err.rollbackError } : {}),
+      ...(err.fieldErrors
+        ? { fieldErrors: err.fieldErrors }
+        : isValidation
+          ? { fieldErrors: {} }
+          : {}),
+    }
     return sendError(res, err.statusCode || 500, err.message, err.code, extra)
   }
 
   if (err.name === 'ValidationError') {
-    const messages = Object.values(err.errors ?? {})
-      .map((item) => item.message)
-      .filter(Boolean)
+    const fieldErrors = {}
+    for (const [field, item] of Object.entries(err.errors ?? {})) {
+      if (item?.message && !fieldErrors[field]) {
+        fieldErrors[field] = item.message
+      }
+    }
+    const messages = Object.values(fieldErrors)
     return sendError(
       res,
       400,
       messages[0] || 'Request failed schema validation.',
-      'VALIDATION_ERROR'
+      'VALIDATION_ERROR',
+      { fieldErrors }
     )
   }
 

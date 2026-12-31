@@ -35,7 +35,7 @@ export function filterAppointmentsByRange(appointments = [], range = 'all', toda
 
 /**
  * Aggregates live clinic KPIs, status distribution, department share, doctor workload,
- * walk-in vs scheduled comparison, and 7-day trend from LocalStorage entities.
+ * walk-in vs scheduled comparison, and 7-day trend from clinic entities.
  */
 export function computeClinicAnalytics({
   appointments = [],

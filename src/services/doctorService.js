@@ -5,8 +5,12 @@ import {
   STORAGE_KEYS,
 } from './storageService.js'
 import { ACTIVE_SLOT_STATUSES } from '../utils/appointmentRules.js'
+import { filterAndSortDoctors } from '../utils/doctorRules.js'
 import { getTodayIso } from '../utils/dateHelpers.js'
 import {
+  normalizeEmail,
+  normalizePersonName,
+  parseStrictInteger,
   validateDoctorInput,
   validateScheduleSlotsInput,
 } from '../utils/validation.js'
@@ -36,46 +40,7 @@ export function getDoctorsByDepartment(departmentId, customStorage) {
   return getDoctors(customStorage).filter((doc) => doc.departmentId === departmentId)
 }
 
-/**
- * Pure filter and sort helper shared by `searchDoctors` and `DoctorDirectoryPage`.
- */
-export function filterAndSortDoctors(
-  doctors = [],
-  { query = '', departmentId = '', availableOnly = false, sortBy = 'name-asc' } = {}
-) {
-  const normalizedQuery = query.trim().toLowerCase()
-
-  const filtered = doctors.filter((doctor) => {
-    if (departmentId && doctor.departmentId !== departmentId) {
-      return false
-    }
-    if (availableOnly && !doctor.available) {
-      return false
-    }
-    if (normalizedQuery) {
-      const nameMatch = doctor.name.toLowerCase().includes(normalizedQuery)
-      const specialtyMatch = doctor.specialty.toLowerCase().includes(normalizedQuery)
-      if (!nameMatch && !specialtyMatch) {
-        return false
-      }
-    }
-    return true
-  })
-
-  return [...filtered].sort((a, b) => {
-    switch (sortBy) {
-      case 'experience-desc':
-        return b.experience - a.experience || a.name.localeCompare(b.name)
-      case 'fee-asc':
-        return a.consultationFee - b.consultationFee || a.name.localeCompare(b.name)
-      case 'fee-desc':
-        return b.consultationFee - a.consultationFee || a.name.localeCompare(b.name)
-      case 'name-asc':
-      default:
-        return a.name.localeCompare(b.name)
-    }
-  })
-}
+export { filterAndSortDoctors }
 
 /**
  * Filters and sorts doctors from storage for the Doctor Directory.
@@ -277,11 +242,11 @@ export function createDoctor(
 
   const newDoctor = {
     id: createDoctorId(),
-    name: name.trim(),
-    email: email.trim(),
-    specialty: specialty.trim(),
-    experience: Number(experience),
-    consultationFee: Number(consultationFee),
+    name: normalizePersonName(name),
+    email: normalizeEmail(email),
+    specialty: normalizePersonName(specialty),
+    experience: parseStrictInteger(experience, { min: 0, max: 70 }),
+    consultationFee: parseStrictInteger(consultationFee, { min: 1, max: 5000 }),
     available: Boolean(available),
     departmentId,
     profileImage: '',
@@ -324,22 +289,44 @@ export function updateDoctor(doctorId, updates, customStorage, now = new Date())
     return { ok: false, error: 'Doctor record could not be found.' }
   }
 
+  const rawName = updates?.name === undefined ? existing.name : updates.name
+  const rawEmail = updates?.email === undefined ? existing.email : updates.email
+  const rawSpecialty =
+    updates?.specialty === undefined ? existing.specialty : updates.specialty
+  const rawExperience =
+    updates?.experience === undefined ? existing.experience : updates.experience
+  const rawConsultationFee =
+    updates?.consultationFee === undefined
+      ? existing.consultationFee
+      : updates.consultationFee
+  const rawDepartmentId =
+    updates?.departmentId === undefined ? existing.departmentId : updates.departmentId
+  const rawAvailable =
+    updates?.available === undefined ? existing.available : updates.available
+
+  const validation = validateDoctorInput({
+    name: rawName,
+    email: rawEmail,
+    specialty: rawSpecialty,
+    experience: rawExperience,
+    consultationFee: rawConsultationFee,
+    departmentId: rawDepartmentId,
+    available: rawAvailable,
+  })
+  if (!validation.ok) {
+    return { ok: false, error: validation.error }
+  }
+
   const merged = {
     ...existing,
     ...updates,
-    name: (updates?.name ?? existing.name).trim(),
-    email: (updates?.email ?? existing.email).trim(),
-    specialty: (updates?.specialty ?? existing.specialty).trim(),
-    experience: Number(updates?.experience ?? existing.experience),
-    consultationFee: Number(updates?.consultationFee ?? existing.consultationFee),
-    departmentId: updates?.departmentId ?? existing.departmentId,
-    available:
-      updates?.available === undefined ? existing.available : Boolean(updates.available),
-  }
-
-  const validation = validateDoctorInput(merged)
-  if (!validation.ok) {
-    return { ok: false, error: validation.error }
+    name: normalizePersonName(rawName),
+    email: normalizeEmail(rawEmail),
+    specialty: normalizePersonName(rawSpecialty),
+    experience: parseStrictInteger(rawExperience, { min: 0, max: 70 }),
+    consultationFee: parseStrictInteger(rawConsultationFee, { min: 1, max: 5000 }),
+    departmentId: rawDepartmentId,
+    available: rawAvailable,
   }
 
   if (!deptsRead.data.some((d) => d.id === merged.departmentId)) {

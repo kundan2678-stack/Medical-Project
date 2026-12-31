@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { isValidDateIso, isValidTimeSlot } from '../../src/utils/validation.js'
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -6,8 +7,24 @@ const appointmentSchema = new mongoose.Schema(
     patientId: { type: String, required: true, trim: true, index: true },
     doctorId: { type: String, required: true, trim: true, index: true },
     departmentId: { type: String, required: true, trim: true, index: true },
-    date: { type: String, required: true, trim: true },
-    time: { type: String, required: true, trim: true },
+    date: {
+      type: String,
+      required: true,
+      trim: true,
+      validate: {
+        validator: (value) => isValidDateIso(value),
+        message: 'Appointment date must be valid YYYY-MM-DD.',
+      },
+    },
+    time: {
+      type: String,
+      required: true,
+      trim: true,
+      validate: {
+        validator: (value) => isValidTimeSlot(value),
+        message: 'Appointment time must use valid HH:mm format.',
+      },
+    },
     isWalkIn: { type: Boolean, default: false },
     status: {
       type: String,

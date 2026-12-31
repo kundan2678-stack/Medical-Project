@@ -73,7 +73,7 @@ function DoctorSchedulePage() {
         <EmptyState
           icon={Stethoscope}
           title="No matching doctor profile found"
-          description={`No doctor record matched ${currentUser?.email ?? 'this user'}.`}
+          description={`No clinic doctor profile is linked to ${currentUser?.email ?? 'your account'}. Contact an administrator to link your profile.`}
         />
       ) : (
         <>

@@ -1,5 +1,6 @@
 import dns from 'node:dns'
 import mongoose from 'mongoose'
+import { resolveMongoUri } from './env.js'
 
 if (process.env.NODE_ENV !== 'production') {
   dns.setServers(['8.8.8.8', '1.1.1.1'])
@@ -12,21 +13,7 @@ const READY_STATE_LABELS = {
   3: 'disconnecting',
 }
 
-export function resolveMongoUri(env = process.env) {
-  const configured = typeof env.MONGODB_URI === 'string' ? env.MONGODB_URI.trim() : ''
-  if (configured) {
-    return configured
-  }
-
-  if (env.NODE_ENV === 'production') {
-    throw new Error('MONGODB_URI environment variable must be set in production.')
-  }
-
-  console.warn(
-    '[MediQueue DB] MONGODB_URI is not set; using local fallback mongodb://127.0.0.1:27017/mediqueue'
-  )
-  return 'mongodb://127.0.0.1:27017/mediqueue'
-}
+export { resolveMongoUri }
 
 export function getDbConnectionState() {
   const readyState = mongoose.connection.readyState

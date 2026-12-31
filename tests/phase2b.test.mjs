@@ -248,7 +248,7 @@ test('patientService and validation: validates walk-in form and creates fictiona
     validateWalkInInput({
       name: '',
       age: 30,
-      phone: '555-0188',
+      phone: '9876543210',
       gender: 'Female',
       doctorId: 'doc-1',
     }).ok,
@@ -258,7 +258,7 @@ test('patientService and validation: validates walk-in form and creates fictiona
     validateWalkInInput({
       name: 'Alex Mercer',
       age: 150,
-      phone: '555-0188',
+      phone: '9876543210',
       gender: 'Male',
       doctorId: 'doc-1',
     }).ok,
@@ -276,7 +276,7 @@ test('patientService and validation: validates walk-in form and creates fictiona
   )
 
   const created = createPatient(
-    { name: 'Alex Mercer', age: 32, phone: '555-0188', gender: 'Male' },
+    { name: 'Alex Mercer', age: 32, phone: '9876543210', gender: 'Male' },
     mock
   )
   assert.equal(created.ok, true)
@@ -366,7 +366,7 @@ test('queueService: registerWalkIn respects closed days, allows same-minute walk
 
   // Unavailable doctor doc-4 rejected
   const unavailRes = registerWalkIn(
-    { name: 'Sam Taylor', age: 30, phone: '555-0181', gender: 'Other', doctorId: 'doc-4' },
+    { name: 'Sam Taylor', age: 30, phone: '9876543211', gender: 'Other', doctorId: 'doc-4' },
     mock,
     fixedNow
   )
@@ -389,7 +389,7 @@ test('queueService: registerWalkIn respects closed days, allows same-minute walk
     ])
   )
   const closedRes = registerWalkIn(
-    { name: 'Sam Taylor', age: 30, phone: '555-0181', gender: 'Other', doctorId: 'doc-5' },
+    { name: 'Sam Taylor', age: 30, phone: '9876543211', gender: 'Other', doctorId: 'doc-5' },
     mock,
     fixedNow
   )
@@ -397,12 +397,12 @@ test('queueService: registerWalkIn respects closed days, allows same-minute walk
 
   // Two walk-ins in the exact same minute for doc-3 both succeed
   const w1 = registerWalkIn(
-    { name: 'Sam Taylor', age: 30, phone: '555-0181', gender: 'Other', doctorId: 'doc-3' },
+    { name: 'Sam Taylor', age: 30, phone: '9876543211', gender: 'Other', doctorId: 'doc-3' },
     mock,
     fixedNow
   )
   const w2 = registerWalkIn(
-    { name: 'Riley Jordan', age: 45, phone: '555-0182', gender: 'Female', doctorId: 'doc-3' },
+    { name: 'Riley Jordan', age: 45, phone: '9876543212', gender: 'Female', doctorId: 'doc-3' },
     mock,
     fixedNow
   )
@@ -427,7 +427,7 @@ test('queueService: registerWalkIn respects closed days, allows same-minute walk
     },
   }
   const failWalkIn = registerWalkIn(
-    { name: 'Rollback Test', age: 25, phone: '555-0183', gender: 'Male', doctorId: 'doc-3' },
+    { name: 'Rollback Test', age: 25, phone: '9876543213', gender: 'Male', doctorId: 'doc-3' },
     failApptMock,
     fixedNow
   )
@@ -451,7 +451,7 @@ test('queueService: callNextPatient uses numeric token order and enforces full c
   const checkIn103 = checkInAppointment('apt-6', mock, fixedNow)
   assert.equal(checkIn103.data.token.tokenNumber, 'TOK-103')
   const walkIn104 = registerWalkIn(
-    { name: 'WalkIn Later', age: 29, phone: '555-0190', gender: 'Female', doctorId: 'doc-1' },
+    { name: 'WalkIn Later', age: 29, phone: '9876543214', gender: 'Female', doctorId: 'doc-1' },
     mock,
     fixedNow
   )

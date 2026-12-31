@@ -50,7 +50,7 @@ function DoctorDashboard() {
   const [actionBusy, setActionBusy] = useState(false)
   const [selectedAppt, setSelectedAppt] = useState(null)
 
-  const missingDoctorRecord = doctors.length > 0 && !currentDoctor
+  const missingDoctorRecord = !currentDoctor
 
   const patientsById = useMemo(
     () => new Map(patients.map((p) => [p.id, p])),
@@ -171,7 +171,7 @@ function DoctorDashboard() {
         <EmptyState
           icon={Stethoscope}
           title="No matching doctor profile found"
-          description="Your demo user email did not match any doctor record in local data. Try Reset Demo Data to restore default profiles."
+          description="Your staff account is not linked to an active doctor profile yet. Ask your Clinic Administrator to assign your doctor profile."
         />
       ) : (
         <>

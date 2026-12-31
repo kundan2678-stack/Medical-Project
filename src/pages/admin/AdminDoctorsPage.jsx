@@ -162,7 +162,7 @@ function AdminDoctorsPage() {
               Clinic Doctor Roster
             </h2>
             <p className="mt-0.5 text-sm text-text-muted">
-              Add fictional doctors, edit profiles, toggle booking availability, and protect
+              Add specialists, edit profiles, toggle booking availability, and protect
               active visits.
             </p>
           </div>
@@ -253,14 +253,33 @@ function AdminDoctorsPage() {
       {filteredDoctors.length === 0 ? (
         <EmptyState
           icon={Stethoscope}
-          title="No doctors match your filters"
-          description="Try clearing search filters or add a new fictional doctor."
-          actionLabel="Clear Filters"
-          onAction={() => {
-            setSearchQuery('')
-            setDepartmentFilter('')
-            setAvailabilityFilter('all')
-          }}
+          title={doctors.length === 0 ? 'No doctors added yet' : 'No doctors match your filters'}
+          description={
+            doctors.length === 0
+              ? 'Create departments first if needed, then add your clinic doctors.'
+              : 'Try clearing search filters or add a new doctor.'
+          }
+          actionLabel={
+            doctors.length === 0
+              ? departments.length > 0
+                ? 'Add Doctor'
+                : undefined
+              : 'Clear Filters'
+          }
+          onAction={
+            doctors.length === 0
+              ? departments.length > 0
+                ? () => {
+                    setEditingDoctor(null)
+                    setFormModalOpen(true)
+                  }
+                : undefined
+              : () => {
+                  setSearchQuery('')
+                  setDepartmentFilter('')
+                  setAvailabilityFilter('all')
+                }
+          }
         />
       ) : (
         <>

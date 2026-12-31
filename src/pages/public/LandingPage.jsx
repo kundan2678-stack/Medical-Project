@@ -1,68 +1,29 @@
-import { useState } from 'react'
+import { useMemo } from 'react'
 import {
   Activity,
   ArrowRight,
+  Building2,
   CalendarCheck,
   CheckCircle2,
   ClipboardList,
   Clock,
   HeartPulse,
-  Info,
   ShieldCheck,
   Sparkles,
   Stethoscope,
   Ticket,
-  TrendingUp,
   UserCheck,
-  UserCog,
+  UserPlus,
   Users,
 } from 'lucide-react'
-import { Button, Modal, StatusBadge } from '../../components/common'
+import { useNavigate } from 'react-router-dom'
+import { useApp } from '../../context/useApp'
+import useCurrentDate from '../../hooks/useCurrentDate'
+import { getSlotBreakdownForDoctor } from '../../utils/appointmentRules'
+import { formatTimeSlotLabel } from '../../utils/dateHelpers'
+import { Button, EmptyState, StatusBadge } from '../../components/common'
 import Footer from '../../components/layout/Footer'
 import PublicNavbar from '../../components/layout/PublicNavbar'
-
-const TEASER_DOCTORS = [
-  {
-    id: 'doc-preview-1',
-    name: 'Dr. Aarav Mehta',
-    specialty: 'Cardiology',
-    experience: '12 yrs experience',
-    fee: '$80',
-    status: 'ACTIVE',
-    initials: 'AM',
-    sampleSlots: ['10:30 AM', '11:00 AM', '02:15 PM'],
-  },
-  {
-    id: 'doc-preview-2',
-    name: 'Dr. Elena Vance',
-    specialty: 'Pediatrics',
-    experience: '9 yrs experience',
-    fee: '$65',
-    status: 'ACTIVE',
-    initials: 'EV',
-    sampleSlots: ['09:45 AM', '11:30 AM', '03:00 PM'],
-  },
-  {
-    id: 'doc-preview-3',
-    name: 'Dr. Omar Farooq',
-    specialty: 'Orthopedics',
-    experience: '14 yrs experience',
-    fee: '$90',
-    status: 'ACTIVE',
-    initials: 'OF',
-    sampleSlots: ['10:00 AM', '01:30 PM', '04:00 PM'],
-  },
-  {
-    id: 'doc-preview-4',
-    name: 'Dr. Maya Kapoor',
-    specialty: 'Dermatology',
-    experience: '7 yrs experience',
-    fee: '$70',
-    status: 'INACTIVE',
-    initials: 'MK',
-    sampleSlots: ['10:30 AM', '12:00 PM', '03:30 PM'],
-  },
-]
 
 const SERVICES = [
   {
@@ -71,7 +32,7 @@ const SERVICES = [
     description:
       'Patients browse doctors by specialty, pick open time slots, and prevent duplicate bookings automatically.',
     accent: 'bg-primary/10 text-primary',
-    previewLabel: 'Slot Guard · Zero Double-Bookings',
+    previewLabel: 'Slot Guard · Conflict Prevention',
   },
   {
     icon: Ticket,
@@ -79,21 +40,21 @@ const SERVICES = [
     description:
       'Receptionists generate doctor-wise daily tokens at check-in so waiting rooms stay calm and transparent.',
     accent: 'bg-secondary/10 text-secondary',
-    previewLabel: 'Tokens · TOK-101, TOK-102...',
+    previewLabel: 'Ordered Daily Queue Tokens',
   },
   {
     icon: Stethoscope,
     title: 'Doctor Schedule Control',
     description:
-      'Clinicians view today’s ordered queue, call the next waiting patient, and complete visits in one click.',
+      'Clinicians manage date availability, review waiting patients, and complete consultations in one click.',
     accent: 'bg-accent/10 text-accent',
     previewLabel: 'Desk · Call Next & Complete',
   },
   {
     icon: ClipboardList,
-    title: 'Centralized Clinic Overview',
+    title: 'Centralized Clinic Operations',
     description:
-      'Administrators monitor daily appointment activity, active doctors, and department demand without paper logs.',
+      'Administrators monitor appointment analytics, staff accounts, departments, and clinic settings.',
     accent: 'bg-info/10 text-info',
     previewLabel: 'Admin · Live Dept & Load KPIs',
   },
@@ -102,12 +63,12 @@ const SERVICES = [
 const WORKFLOW_STEPS = [
   {
     step: '01',
-    icon: UserCog,
+    icon: UserPlus,
     badgeClass: 'bg-primary/10 text-primary',
-    title: 'Select Your Demo Role',
+    title: 'Sign In or Register',
     description:
-      'Enter as a Patient, Doctor, Receptionist, or Clinic Admin using fictional demonstration accounts.',
-    pills: ['Patient', 'Doctor', 'Reception', 'Admin'],
+      'Patients create a personal account online; doctors, receptionists, and admins sign in with clinic credentials.',
+    pills: ['Patient Signup', 'Role-Based Auth'],
   },
   {
     step: '02',
@@ -115,17 +76,17 @@ const WORKFLOW_STEPS = [
     badgeClass: 'bg-secondary/10 text-secondary',
     title: 'Pick a Doctor & Slot',
     description:
-      'Patients choose a department, review doctor availability, and reserve an open clinic slot.',
-    pills: ['10:30 AM · Open', 'Confirmed'],
+      'Patients filter specialists by department, view open clinic hours, and confirm an available slot.',
+    pills: ['Live Slot Check', 'Instant Booking'],
   },
   {
     step: '03',
     icon: Ticket,
     badgeClass: 'bg-warning/10 text-warning',
-    title: 'Check In & Get a Token',
+    title: 'Check In & Issue Token',
     description:
-      'Reception checks in arrived and walk-in patients, assigning a sequential daily queue token.',
-    pills: ['TOK-017', 'Waiting Queue'],
+      'Reception checks in scheduled arrivals and walk-in visitors into a unified sequential daily queue.',
+    pills: ['Check-In Desk', 'Walk-In Support'],
   },
   {
     step: '04',
@@ -133,7 +94,7 @@ const WORKFLOW_STEPS = [
     badgeClass: 'bg-success/10 text-success',
     title: 'Track Real-Time Status',
     description:
-      'Statuses stay synced from Booked and Waiting through Called, In Consultation, and Completed.',
+      'Every consultation stays synced from Booked and Waiting through Called, In Consultation, and Completed.',
     isStatusFlow: true,
   },
 ]
@@ -146,13 +107,13 @@ const WHY_MEDIQUEUE = [
   },
   {
     icon: ShieldCheck,
-    title: 'Conflict-Free Scheduling',
-    description: 'Slot validation prevents overlapping appointments for the same doctor and time.',
+    title: 'Role-Enforced Security',
+    description: 'Patients view only their own visits while staff workspaces enforce clinic permissions.',
   },
   {
     icon: Users,
     title: 'Four Role-Focused Views',
-    description: 'Every team member sees only the tools relevant to their clinic workflow.',
+    description: 'Patients, doctors, receptionists, and admins see only the tools needed for their tasks.',
   },
   {
     icon: Sparkles,
@@ -161,26 +122,72 @@ const WHY_MEDIQUEUE = [
   },
 ]
 
+function getInitials(name = '') {
+  const cleaned = name.replace(/^Dr\.\s*/i, '').trim()
+  if (!cleaned) return 'DR'
+  return cleaned
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
+}
+
 /**
- * Responsive public landing page covering all 8 Module 1 sections.
+ * Responsive public landing page driven dynamically by live ClinicSettings,
+ * Doctor roster, and Department counts from MongoDB.
  */
 function LandingPage({ onNavigateLogin }) {
-  const [demoModalOpen, setDemoModalOpen] = useState(false)
-  const [selectedSlotsByDoctor, setSelectedSlotsByDoctor] = useState({})
+  const navigate = useNavigate()
+  const {
+    currentUser,
+    doctors,
+    departments,
+    schedules,
+    occupiedSlots,
+    clinicSettings,
+  } = useApp()
+  const todayIso = useCurrentDate()
 
-  const handleDemoAction = () => {
+  const clinicName = clinicSettings?.clinicName?.trim() || 'MediQueue'
+  const openingHours = clinicSettings?.openingHours?.trim() || ''
+
+  const departmentsById = useMemo(
+    () => new Map(departments.map((d) => [d.id, d])),
+    [departments]
+  )
+
+  const featuredDoctors = useMemo(
+    () =>
+      [...doctors]
+        .sort((a, b) => Number(b.available) - Number(a.available) || a.name.localeCompare(b.name))
+        .slice(0, 4),
+    [doctors]
+  )
+
+  const activeDoctorsCount = useMemo(
+    () => doctors.filter((d) => d.available).length,
+    [doctors]
+  )
+  const activeDepartmentsCount = useMemo(
+    () => departments.filter((d) => d.isActive).length,
+    [departments]
+  )
+
+  const handleBookCta = () => {
+    if (currentUser) {
+      const role = String(currentUser.role).toUpperCase()
+      if (role === 'PATIENT') {
+        navigate('/patient/doctors')
+        return
+      }
+      navigate(`/${role.toLowerCase()}`)
+      return
+    }
     if (onNavigateLogin) {
       onNavigateLogin()
       return
     }
-    setDemoModalOpen(true)
-  }
-
-  const handleSelectPreviewSlot = (doctorId, slot) => {
-    setSelectedSlotsByDoctor((prev) => ({
-      ...prev,
-      [doctorId]: prev[doctorId] === slot ? null : slot,
-    }))
+    navigate('/login')
   }
 
   return (
@@ -188,12 +195,11 @@ function LandingPage({ onNavigateLogin }) {
       id="top"
       className="min-h-screen bg-background bg-[radial-gradient(ellipse_at_top_left,rgba(37,99,235,0.08),transparent_45%),radial-gradient(ellipse_at_top_right,rgba(20,184,166,0.09),transparent_45%)] text-text-primary"
     >
-      <PublicNavbar onDemoLoginClick={handleDemoAction} />
+      <PublicNavbar onLoginClick={onNavigateLogin ?? (() => navigate('/login'))} />
 
       <main>
         {/* Hero Section */}
         <section className="relative overflow-x-clip pb-10 pt-8 sm:pt-10 lg:pb-16 lg:pt-14">
-          {/* Subtle atmospheric clinical wave & dot backdrop */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -234,7 +240,7 @@ function LandingPage({ onNavigateLogin }) {
               <div className="inline-flex items-center gap-2 rounded-full border border-secondary/25 bg-surface/90 px-3.5 py-1.5 text-xs font-semibold text-teal-700 shadow-xs backdrop-blur-xs">
                 <span className="h-2 w-2 rounded-full bg-secondary" aria-hidden="true" />
                 <HeartPulse className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
-                <span>Smart Clinic Appointment &amp; Queue Management</span>
+                <span>{clinicSettings?.tagline?.trim() || 'Smart Clinic Appointment & Queue Management'}</span>
               </div>
 
               <h1 className="font-display text-3xl font-extrabold tracking-tight text-navy sm:text-4xl lg:text-[44px] lg:leading-[1.12]">
@@ -254,121 +260,95 @@ function LandingPage({ onNavigateLogin }) {
                 <Button
                   variant="primary"
                   size="lg"
-                  onClick={handleDemoAction}
+                  onClick={handleBookCta}
                   className="bg-gradient-to-r from-primary to-blue-700 shadow-md shadow-primary/20 hover:from-primary/95 hover:to-blue-800"
                 >
                   <span>Book Appointment</span>
                   <ArrowRight className="ml-1 inline h-4 w-4" aria-hidden="true" />
                 </Button>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  onClick={handleDemoAction}
-                  className="bg-surface/90 shadow-xs backdrop-blur-xs hover:bg-surface"
+                <a
+                  href="#doctors-preview"
+                  className="inline-flex items-center justify-center rounded-control border border-border bg-surface/90 px-5 py-2.5 text-base font-medium text-text-primary shadow-xs backdrop-blur-xs transition-colors hover:bg-surface"
                 >
                   Find Doctors
-                </Button>
+                </a>
               </div>
-
-              <p className="flex items-start gap-2 rounded-control border border-border/80 bg-surface/80 px-3.5 py-2.5 text-xs text-text-muted shadow-xs backdrop-blur-xs">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                <span>
-                  <strong className="font-semibold text-navy">Demo Notice:</strong>{' '}
-                  Both actions open the Demo Role Selector (<code className="font-mono">/login</code>).
-                  All clinic records use fictional browser-local data.
-                </span>
-              </p>
             </div>
 
             <div className="relative lg:col-span-6 lg:px-4">
-              {/* Top-left floating metric chip on sm+ screens, stacked cleanly on mobile */}
-              <div className="mb-3 inline-flex items-center gap-2 rounded-control border border-border/80 bg-surface/95 px-3 py-1.5 text-xs font-medium text-navy shadow-[0_8px_20px_rgba(15,23,42,0.08)] backdrop-blur-md sm:absolute sm:-top-4 sm:left-0 sm:z-10 sm:mb-0">
-                <span className="text-text-muted">Avg Wait:</span>
-                <span className="font-display font-bold text-navy">8 min</span>
-                <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold text-teal-700">
-                  <TrendingUp className="h-3.5 w-3.5 text-secondary" aria-hidden="true" />
-                  +12%
-                </span>
-              </div>
-
               <div className="rounded-section border border-white/90 bg-white/75 p-5 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.09)] ring-1 ring-border/75 backdrop-blur-md sm:p-6">
                 <div className="flex items-center justify-between border-b border-border/80 pb-4">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                      Sample Clinic Queue
+                      Outpatient Overview
                     </p>
                     <h2 className="font-display text-base font-bold text-navy">
-                      Morning Outpatient Desk
+                      {clinicName} Care Desk
                     </h2>
                   </div>
                   <StatusBadge status="ACTIVE" size="sm" />
                 </div>
 
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3 rounded-card border border-border/80 bg-surface/95 p-3.5 shadow-xs">
-                    <div>
-                      <p className="font-mono text-xs font-semibold text-primary">
-                        TOK-014 · 09:30 AM
-                      </p>
-                      <p className="text-sm font-semibold text-navy">
-                        Dr. Aarav Mehta · Cardiology
-                      </p>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-card border border-border/80 bg-surface/95 p-4 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-text-muted">Active Specialists</span>
+                      <Stethoscope className="h-4 w-4 text-primary" aria-hidden="true" />
                     </div>
-                    <div className="flex flex-col items-end gap-1.5">
-                      <StatusBadge status="IN_CONSULTATION" size="sm" />
-                      <svg
-                        viewBox="0 0 88 14"
-                        className="h-3.5 w-20 text-secondary"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <path
-                          d="M1 8H24L29 3L34 12L39 2L44 11L49 6L53 8H87"
-                          stroke="currentColor"
-                          strokeWidth="1.6"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                    </div>
+                    <p className="mt-2 font-display text-2xl font-bold text-navy">
+                      {activeDoctorsCount}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      Available for consultation booking
+                    </p>
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 rounded-card border border-border/80 bg-surface/95 p-3.5 shadow-xs">
-                    <div>
-                      <p className="font-mono text-xs font-semibold text-primary">
-                        TOK-015 · 09:45 AM
-                      </p>
-                      <p className="text-sm font-semibold text-navy">
-                        Dr. Elena Vance · Pediatrics
-                      </p>
+                  <div className="rounded-card border border-border/80 bg-surface/95 p-4 shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-text-muted">Clinic Departments</span>
+                      <Building2 className="h-4 w-4 text-secondary" aria-hidden="true" />
                     </div>
-                    <StatusBadge status="CALLED" size="sm" />
+                    <p className="mt-2 font-display text-2xl font-bold text-navy">
+                      {activeDepartmentsCount}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-text-muted">
+                      Active clinical specialties
+                    </p>
                   </div>
+                </div>
 
-                  <div className="flex items-center justify-between gap-3 rounded-card border border-border/80 bg-surface/95 p-3.5 shadow-xs">
-                    <div>
-                      <p className="font-mono text-xs font-semibold text-primary">
-                        TOK-016 · 10:00 AM
-                      </p>
-                      <p className="text-sm font-semibold text-navy">
-                        Dr. Omar Farooq · Orthopedics
-                      </p>
-                    </div>
-                    <StatusBadge status="WAITING" size="sm" />
+                <div className="mt-3 rounded-card border border-border/80 bg-surface/95 p-4 shadow-xs space-y-2.5">
+                  <p className="text-xs font-semibold text-navy">
+                    Structured Consultation Lifecycle
+                  </p>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                    <span className="rounded-sm-token bg-info/10 px-2 py-0.5 text-info">
+                      Booked
+                    </span>
+                    <span className="text-text-muted" aria-hidden="true">→</span>
+                    <span className="rounded-sm-token bg-warning/10 px-2 py-0.5 text-warning">
+                      Waiting
+                    </span>
+                    <span className="text-text-muted" aria-hidden="true">→</span>
+                    <span className="rounded-sm-token bg-accent/10 px-2 py-0.5 text-accent">
+                      Called
+                    </span>
+                    <span className="text-text-muted" aria-hidden="true">→</span>
+                    <span className="rounded-sm-token bg-success/10 px-2 py-0.5 text-success">
+                      Completed
+                    </span>
                   </div>
+                  {openingHours && (
+                    <p className="flex items-center gap-1.5 pt-1 text-xs text-text-muted">
+                      <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      <span>Hours: {openingHours}</span>
+                    </p>
+                  )}
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-control bg-navy px-4 py-3 text-xs text-slate-200 shadow-inner">
-                  <span>4 Demo Roles Ready</span>
-                  <span className="font-mono text-secondary">Patient · Doctor · Staff · Admin</span>
-                </div>
-              </div>
-
-              {/* Bottom-right floating sync chip on sm+ screens, aligned right on mobile */}
-              <div className="mt-3 flex justify-end sm:absolute sm:-bottom-4 sm:right-0 sm:z-10 sm:mt-0">
-                <div className="inline-flex items-center gap-2 rounded-control border border-border/80 bg-surface/95 px-3 py-1.5 text-xs font-medium text-navy shadow-[0_8px_20px_rgba(15,23,42,0.08)] backdrop-blur-md">
-                  <span className="h-2 w-2 rounded-full bg-secondary" aria-hidden="true" />
-                  <span>Live Sync · 4 Depts Active</span>
+                  <span>Role-Based Workspaces</span>
+                  <span className="font-mono text-secondary">Patient · Doctor · Reception · Admin</span>
                 </div>
               </div>
             </div>
@@ -386,10 +366,9 @@ function LandingPage({ onNavigateLogin }) {
                 Replace Paper Registers &amp; Phone Tag with One Calm Workflow
               </h2>
               <p className="text-sm leading-relaxed text-text-muted">
-                Small and mid-sized clinics often struggle with overlapping bookings,
-                unknown doctor availability, and crowded waiting rooms. MediQueue connects
-                patients, receptionists, doctors, and clinic administrators around a single
-                source of appointment and queue status.
+                Outpatient clinics can eliminate double-bookings, uncertain availability, and
+                crowded lobbies by connecting patients, receptionists, clinicians, and
+                administrators around a single source of appointment and queue status.
               </p>
             </div>
 
@@ -451,7 +430,7 @@ function LandingPage({ onNavigateLogin }) {
           </div>
         </section>
 
-        {/* Doctor Preview Teaser Section */}
+        {/* Doctor Directory Section */}
         <section
           id="doctors-preview"
           className="scroll-mt-24 border-y border-border/80 bg-surface/90 py-12 backdrop-blur-xs lg:py-16"
@@ -460,103 +439,114 @@ function LandingPage({ onNavigateLogin }) {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                  Doctor Directory Preview
+                  Medical Specialists
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold text-navy sm:text-[28px]">
-                  Fictional Clinic Specialists
+                  {clinicName} Doctors
                 </h2>
                 <p className="mt-1.5 max-w-2xl text-sm text-text-muted">
-                  Preview our sample clinic roster below. Full search, specialty filters, and
-                  slot booking are available after selecting the Patient demo role.
+                  Browse specialists available for outpatient consultation. Sign in or create a
+                  patient account to reserve a date and time slot.
                 </p>
               </div>
-              <Button variant="outline" size="sm" onClick={handleDemoAction}>
-                Open Demo Login
+              <Button variant="outline" size="sm" onClick={handleBookCta}>
+                {currentUser ? 'View Full Directory' : 'Sign In to Book'}
               </Button>
             </div>
 
-            <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {TEASER_DOCTORS.map((doctor) => {
-                const isInactive = doctor.status !== 'ACTIVE'
-                const selectedSlot = isInactive ? null : selectedSlotsByDoctor[doctor.id]
+            {featuredDoctors.length === 0 ? (
+              <div className="mt-8">
+                <EmptyState
+                  icon={Stethoscope}
+                  title="Doctor roster is being configured"
+                  description="No specialists have been added yet. Clinic administrators can add departments and doctors from the Admin dashboard."
+                  actionLabel="Sign In"
+                  onAction={handleBookCta}
+                />
+              </div>
+            ) : (
+              <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {featuredDoctors.map((doctor) => {
+                  const isAvailable = Boolean(doctor.available)
+                  const dept = departmentsById.get(doctor.departmentId)
+                  const breakdown = getSlotBreakdownForDoctor({
+                    doctor,
+                    date: todayIso,
+                    schedules,
+                    appointments: occupiedSlots,
+                  })
+                  const nextSlots = breakdown.availableSlots.slice(0, 3)
 
-                return (
-                  <article
-                    key={doctor.id}
-                    className="flex flex-col justify-between rounded-card border border-border bg-background p-5 transition-shadow hover:shadow-card"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex h-11 w-11 items-center justify-center rounded-control bg-primary/10 font-display text-sm font-bold text-primary">
-                          {doctor.initials}
+                  return (
+                    <article
+                      key={doctor.id}
+                      className="flex flex-col justify-between rounded-card border border-border bg-background p-5 transition-shadow hover:shadow-card"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex h-11 w-11 items-center justify-center rounded-control bg-primary/10 font-display text-sm font-bold text-primary">
+                            {getInitials(doctor.name)}
+                          </div>
+                          <StatusBadge
+                            status={isAvailable ? 'ACTIVE' : 'UNAVAILABLE'}
+                            size="sm"
+                          />
                         </div>
-                        <StatusBadge status={doctor.status} size="sm" />
-                      </div>
-                      <h3 className="mt-4 font-display text-base font-bold text-navy">
-                        {doctor.name}
-                      </h3>
-                      <p className="text-xs font-medium text-secondary">{doctor.specialty}</p>
-                      <p className="mt-2 text-xs text-text-muted">{doctor.experience}</p>
+                        <h3 className="mt-4 font-display text-base font-bold text-navy">
+                          {doctor.name}
+                        </h3>
+                        <p className="text-xs font-medium text-secondary">
+                          {dept?.name ?? doctor.specialty}
+                        </p>
+                        <p className="mt-2 text-xs text-text-muted">
+                          {doctor.experience} yrs experience
+                        </p>
 
-                      <div className="mt-4">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="mt-4">
                           <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">
-                            Sample Slots
+                            Today&apos;s Open Slots
                           </span>
-                          {isInactive && (
-                            <span className="text-[11px] font-medium text-amber-700">
+                          {!isAvailable ? (
+                            <p className="mt-1.5 text-xs font-medium text-amber-700">
                               Currently Unavailable
-                            </span>
+                            </p>
+                          ) : nextSlots.length > 0 ? (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {nextSlots.map((slot) => (
+                                <span
+                                  key={slot}
+                                  className="rounded-sm-token border border-border bg-surface px-2 py-1 font-mono text-[11px] font-medium text-text-primary"
+                                >
+                                  {formatTimeSlotLabel(slot)}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="mt-1.5 text-xs text-text-muted">
+                              No open slots left today
+                            </p>
                           )}
                         </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {doctor.sampleSlots.map((slot) => {
-                            const isSelected = selectedSlot === slot
-                            return (
-                              <button
-                                key={slot}
-                                type="button"
-                                disabled={isInactive}
-                                aria-pressed={!isInactive ? isSelected : undefined}
-                                onClick={() => handleSelectPreviewSlot(doctor.id, slot)}
-                                className={`rounded-sm-token border px-2 py-1 font-mono text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
-                                  isInactive
-                                    ? 'cursor-not-allowed border-border bg-surface/60 text-text-muted/60 opacity-70'
-                                    : isSelected
-                                      ? 'cursor-pointer border-primary bg-primary text-white shadow-xs'
-                                      : 'cursor-pointer border-border bg-surface text-text-primary hover:border-primary/50 hover:text-primary'
-                                }`}
-                              >
-                                {slot}
-                              </button>
-                            )
-                          })}
-                        </div>
                       </div>
-                    </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
-                      <span className="font-mono text-sm font-semibold text-navy">
-                        {doctor.fee}
-                      </span>
-                      <Button
-                        variant={selectedSlot ? 'primary' : 'ghost'}
-                        size="sm"
-                        disabled={isInactive}
-                        onClick={handleDemoAction}
-                        title={isInactive ? 'Currently Unavailable' : undefined}
-                      >
-                        {isInactive
-                          ? 'Unavailable'
-                          : selectedSlot
-                            ? `Book ${selectedSlot} (Demo)`
-                            : 'Book Demo'}
-                      </Button>
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
+                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
+                        <span className="font-mono text-sm font-semibold text-navy">
+                          ${doctor.consultationFee}
+                        </span>
+                        <Button
+                          variant={isAvailable ? 'primary' : 'ghost'}
+                          size="sm"
+                          disabled={!isAvailable}
+                          onClick={handleBookCta}
+                        >
+                          {isAvailable ? 'Book Slot' : 'Unavailable'}
+                        </Button>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
           </div>
         </section>
 
@@ -712,22 +702,22 @@ function LandingPage({ onNavigateLogin }) {
           <div className="flex flex-col justify-between gap-8 rounded-section border border-border/80 bg-surface/95 p-6 shadow-[0_12px_36px_-12px_rgba(15,23,42,0.06)] sm:p-8 lg:flex-row lg:items-center">
             <div className="max-w-md space-y-3">
               <p className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Why Choose MediQueue
+                Why Choose {clinicName}
               </p>
               <h2 className="font-display text-2xl font-bold text-navy sm:text-[28px]">
                 Designed for Speed, Clarity &amp; Zero Clutter
               </h2>
               <p className="text-sm leading-relaxed text-text-muted">
-                Every workflow is structured cleanly around role boundaries and browser-local
-                storage first, while staying ready for future cloud database integration.
+                Every workflow is backed by structured MongoDB persistence and strict role
+                permissions so patients and clinic teams stay synchronized at all times.
               </p>
               <div className="pt-2">
                 <Button
                   variant="primary"
-                  onClick={handleDemoAction}
+                  onClick={handleBookCta}
                   className="bg-gradient-to-r from-primary to-blue-700 shadow-sm shadow-primary/20"
                 >
-                  Explore Demo Roles
+                  {currentUser ? 'Go to Workspace' : 'Get Started'}
                 </Button>
               </div>
             </div>
@@ -755,33 +745,7 @@ function LandingPage({ onNavigateLogin }) {
         </section>
       </main>
 
-      <Footer onDemoLoginClick={handleDemoAction} />
-
-      <Modal
-        isOpen={demoModalOpen}
-        onClose={() => setDemoModalOpen(false)}
-        title="Demo Role Login"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setDemoModalOpen(false)}>
-              Close
-            </Button>
-            <a
-              href="#doctors-preview"
-              onClick={() => setDemoModalOpen(false)}
-              className="inline-flex items-center justify-center rounded-control bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary/90"
-            >
-              View Doctor Preview
-            </a>
-          </>
-        }
-      >
-        <p className="leading-relaxed text-text-muted">
-          Use the Demo Role Selector (<code className="font-mono text-xs text-navy">/login</code>)
-          to explore Patient, Doctor, Receptionist, and Clinic Admin workflows with
-          fictional browser-local data.
-        </p>
-      </Modal>
+      <Footer />
     </div>
   )
 }

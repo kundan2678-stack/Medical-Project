@@ -76,6 +76,13 @@ function AdminDashboard() {
             <span>Departments</span>
           </Link>
           <Link
+            to="/admin/staff"
+            className="inline-flex items-center gap-2 rounded-control border border-border bg-surface px-3.5 py-2 text-xs font-semibold text-text-primary hover:bg-background"
+          >
+            <Users className="h-4 w-4" aria-hidden="true" />
+            <span>Staff Accounts</span>
+          </Link>
+          <Link
             to="/admin/analytics"
             className="inline-flex items-center gap-2 rounded-control bg-primary px-3.5 py-2 text-xs font-semibold text-white hover:bg-primary/90"
           >

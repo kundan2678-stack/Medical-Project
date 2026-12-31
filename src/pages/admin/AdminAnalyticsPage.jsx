@@ -48,8 +48,8 @@ function AdminAnalyticsPage() {
             Live Appointment &amp; Queue Analytics
           </h2>
           <p className="mt-0.5 text-sm text-text-muted">
-            Computed directly from LocalStorage appointments, queue tokens, doctors, and
-            departments.
+            Real-time metrics aggregated from clinic appointments, queue tokens, doctors,
+            and departments.
           </p>
         </div>
 

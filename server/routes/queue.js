@@ -7,8 +7,19 @@ import {
   parseTokenSequence,
   validateQueueTransition,
 } from '../../src/utils/queueRules.js'
-import { isValidDateIso, validateWalkInInput } from '../../src/utils/validation.js'
+import {
+  isValidDateIso,
+  normalizePersonName,
+  parseValidPatientAge,
+  validateWalkInInput,
+} from '../../src/utils/validation.js'
 import { runAtomicOperation } from '../config/db.js'
+import {
+  requireAuth,
+  requireRole,
+  resolveAuthenticatedDoctor,
+  resolveAuthenticatedPatient,
+} from '../middleware/auth.js'
 import { Appointment, Doctor, Patient, QueueToken } from '../models/index.js'
 import { AppError, asyncHandler, sendOk, stripMongoFields } from '../utils/httpErrors.js'
 import { createEntityId } from '../utils/idGenerator.js'
@@ -31,6 +42,18 @@ function sortQueueTokensList(tokens = []) {
     if (seqDiff !== 0) return seqDiff
     return String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? ''))
   })
+}
+
+async function assertDoctorQueueOwnership(req, targetDoctorId) {
+  if (req.user?.role !== 'DOCTOR') return
+  const ownDoctor = await resolveAuthenticatedDoctor(req.user)
+  if (!ownDoctor || ownDoctor.id !== targetDoctorId) {
+    throw new AppError(
+      403,
+      'You can only manage patients in your own clinic queue.',
+      'FORBIDDEN'
+    )
+  }
 }
 
 async function transitionTokenAndAppointment({ token, nextStatus, now = new Date() }) {
@@ -126,11 +149,26 @@ async function transitionTokenAndAppointment({ token, nextStatus, now = new Date
 
 router.get(
   '/',
+  requireAuth,
   asyncHandler(async (req, res) => {
     const filter = {}
-    if (req.query.doctorId) {
+    const role = String(req.user.role).toUpperCase()
+
+    if (role === 'PATIENT') {
+      const ownPatient = await resolveAuthenticatedPatient(req.user)
+      if (!ownPatient) return sendOk(res, [])
+      filter.patientId = ownPatient.id
+    } else if (role === 'DOCTOR') {
+      const ownDoctor = await resolveAuthenticatedDoctor(req.user)
+      if (!ownDoctor) return sendOk(res, [])
+      if (req.query.doctorId && String(req.query.doctorId).trim() !== ownDoctor.id) {
+        throw new AppError(403, 'You can only view your own queue tokens.', 'FORBIDDEN')
+      }
+      filter.doctorId = ownDoctor.id
+    } else if (req.query.doctorId) {
       filter.doctorId = String(req.query.doctorId).trim()
     }
+
     const rawDate = req.query.date ?? req.query.queueDate
     if (rawDate) {
       filter.queueDate = String(rawDate).trim()
@@ -146,10 +184,14 @@ router.get(
 
 router.post(
   '/check-in',
+  requireAuth,
+  requireRole('RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const appointmentId = req.body?.appointmentId
     if (!appointmentId || typeof appointmentId !== 'string') {
-      throw new AppError(400, 'Appointment reference is missing.', 'VALIDATION_ERROR')
+      throw new AppError(400, 'Appointment reference is missing.', 'VALIDATION_ERROR', {
+        appointmentId: 'Appointment reference is missing.',
+      })
     }
 
     const now = new Date()
@@ -275,11 +317,18 @@ router.post(
 
 router.post(
   '/walk-in',
+  requireAuth,
+  requireRole('RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const { name, age, phone, gender, doctorId } = req.body ?? {}
     const inputCheck = validateWalkInInput({ name, age, phone, gender, doctorId })
     if (!inputCheck.ok) {
-      throw new AppError(400, inputCheck.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        inputCheck.error,
+        'VALIDATION_ERROR',
+        inputCheck.fieldErrors
+      )
     }
 
     const doctor = await Doctor.findOne({ id: doctorId }, { _id: 0 }).lean()
@@ -336,9 +385,9 @@ router.post(
             {
               id: patientId,
               userId: '',
-              name: name.trim(),
-              age: Number(age),
-              phone: String(phone).trim(),
+              name: normalizePersonName(name),
+              age: parseValidPatientAge(age),
+              phone: phone.trim(),
               gender,
               isWalkIn: true,
               createdAt: nowIso,
@@ -406,17 +455,25 @@ router.post(
 
 router.post(
   '/call-next',
+  requireAuth,
+  requireRole('DOCTOR', 'RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const now = new Date()
     const doctorId = req.body?.doctorId
     const queueDate = req.body?.queueDate || getTodayIso(now)
 
     if (!doctorId || typeof doctorId !== 'string') {
-      throw new AppError(400, 'Doctor reference is required.', 'VALIDATION_ERROR')
+      throw new AppError(400, 'Doctor reference is required.', 'VALIDATION_ERROR', {
+        doctorId: 'Doctor reference is required.',
+      })
     }
     if (!isValidDateIso(queueDate)) {
-      throw new AppError(400, 'Please provide a valid YYYY-MM-DD queueDate.', 'VALIDATION_ERROR')
+      throw new AppError(400, 'Please provide a valid YYYY-MM-DD queueDate.', 'VALIDATION_ERROR', {
+        queueDate: 'Please provide a valid YYYY-MM-DD queueDate.',
+      })
     }
+
+    await assertDoctorQueueOwnership(req, doctorId)
 
     const doctor = await Doctor.findOne({ id: doctorId }, { _id: 0 }).lean()
     if (!doctor) {
@@ -455,6 +512,8 @@ router.post(
 
 router.patch(
   '/tokens/:id/status',
+  requireAuth,
+  requireRole('DOCTOR', 'RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const tokenId = req.params.id
     const nextStatus =
@@ -466,7 +525,11 @@ router.patch(
       throw new AppError(
         400,
         'Status must be one of WAITING, CALLED, IN_CONSULTATION, COMPLETED, or CANCELLED.',
-        'VALIDATION_ERROR'
+        'VALIDATION_ERROR',
+        {
+          status:
+            'Status must be one of WAITING, CALLED, IN_CONSULTATION, COMPLETED, or CANCELLED.',
+        }
       )
     }
 
@@ -474,6 +537,8 @@ router.patch(
     if (!token) {
       throw new AppError(404, 'Queue token could not be found.', 'NOT_FOUND')
     }
+
+    await assertDoctorQueueOwnership(req, token.doctorId)
 
     const transitioned = await transitionTokenAndAppointment({
       token,

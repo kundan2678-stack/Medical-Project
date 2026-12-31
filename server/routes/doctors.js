@@ -2,10 +2,25 @@ import express from 'express'
 import { ACTIVE_SLOT_STATUSES } from '../../src/utils/appointmentRules.js'
 import { getTodayIso } from '../../src/utils/dateHelpers.js'
 import {
+  MAX_CONSULTATION_FEE,
+  MAX_EXPERIENCE_YEARS,
+  MAX_SLOT_DURATION,
+  MIN_CONSULTATION_FEE,
+  MIN_EXPERIENCE_YEARS,
+  MIN_SLOT_DURATION,
+  normalizeEmail,
+  normalizePersonName,
+  parseStrictInteger,
   validateDoctorInput,
   validateScheduleSlotsInput,
 } from '../../src/utils/validation.js'
 import { runAtomicOperation } from '../config/db.js'
+import {
+  optionalAuth,
+  requireAuth,
+  requireRole,
+  resolveAuthenticatedDoctor,
+} from '../middleware/auth.js'
 import {
   Appointment,
   Department,
@@ -18,18 +33,21 @@ import { createEntityId } from '../utils/idGenerator.js'
 
 const router = express.Router()
 
-function assertProvidedNumericField(value, errorMessage) {
-  if (
-    value === undefined ||
-    value === null ||
-    (typeof value === 'string' && value.trim() === '')
-  ) {
-    throw new AppError(400, errorMessage, 'VALIDATION_ERROR')
+async function assertDoctorOwnershipIfDoctorRole(req, doctorId) {
+  if (req.user?.role !== 'DOCTOR') return
+  const ownDoctor = await resolveAuthenticatedDoctor(req.user)
+  if (!ownDoctor || ownDoctor.id !== doctorId) {
+    throw new AppError(
+      403,
+      'You can only manage your own doctor availability and schedule.',
+      'FORBIDDEN'
+    )
   }
 }
 
 router.get(
   '/',
+  optionalAuth,
   asyncHandler(async (req, res) => {
     const filter = {}
     if (req.query.departmentId) {
@@ -55,16 +73,30 @@ router.get(
       )
     }
 
-    const normalized = doctors.map((doc) => ({
-      ...doc,
-      schedules: [...(doc.schedules ?? [])].sort((a, b) => a.date.localeCompare(b.date)),
-    }))
+    const isAuthenticated = Boolean(req.user)
+    const normalized = doctors.map((doc) => {
+      const sortedSchedules = [...(doc.schedules ?? [])].sort((a, b) =>
+        a.date.localeCompare(b.date)
+      )
+      if (!isAuthenticated) {
+        const publicDoc = { ...doc, schedules: sortedSchedules }
+        delete publicDoc.email
+        return publicDoc
+      }
+      return {
+        ...doc,
+        schedules: sortedSchedules,
+      }
+    })
+
     return sendOk(res, normalized)
   })
 )
 
 router.post(
   '/',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const body = req.body ?? {}
     const {
@@ -78,15 +110,6 @@ router.post(
       profileImage = '',
     } = body
 
-    assertProvidedNumericField(
-      experience,
-      'Experience must be a whole number between 0 and 70 years.'
-    )
-    assertProvidedNumericField(
-      consultationFee,
-      'Consultation fee must be greater than 0 and up to 5000.'
-    )
-
     const validation = validateDoctorInput({
       name,
       email,
@@ -94,17 +117,26 @@ router.post(
       experience,
       consultationFee,
       departmentId,
+      available,
+      profileImage,
     })
     if (!validation.ok) {
-      throw new AppError(400, validation.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        validation.error,
+        'VALIDATION_ERROR',
+        validation.fieldErrors
+      )
     }
 
     const department = await Department.findOne({ id: departmentId }).lean()
     if (!department) {
-      throw new AppError(400, 'Selected department does not exist.', 'INVALID_DEPARTMENT')
+      throw new AppError(400, 'Selected department does not exist.', 'INVALID_DEPARTMENT', {
+        departmentId: 'Selected department does not exist.',
+      })
     }
 
-    const normalizedEmail = email.trim().toLowerCase()
+    const normalizedEmail = normalizeEmail(email)
     const [existingDoctor, existingUser] = await Promise.all([
       Doctor.findOne({ email: normalizedEmail }).lean(),
       User.findOne({ email: normalizedEmail }).lean(),
@@ -127,12 +159,18 @@ router.post(
 
     const created = await Doctor.create({
       id: createEntityId('doc'),
-      name: name.trim(),
+      name: normalizePersonName(name),
       email: normalizedEmail,
-      specialty: specialty.trim(),
-      experience: Number(experience),
-      consultationFee: Number(consultationFee),
-      available: Boolean(available),
+      specialty: normalizePersonName(specialty),
+      experience: parseStrictInteger(experience, {
+        min: MIN_EXPERIENCE_YEARS,
+        max: MAX_EXPERIENCE_YEARS,
+      }),
+      consultationFee: parseStrictInteger(consultationFee, {
+        min: MIN_CONSULTATION_FEE,
+        max: MAX_CONSULTATION_FEE,
+      }),
+      available,
       departmentId,
       profileImage: typeof profileImage === 'string' ? profileImage.trim() : '',
       schedules: [],
@@ -145,6 +183,8 @@ router.post(
 
 router.patch(
   '/:id',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const doctorId = req.params.id
     const existing = await Doctor.findOne({ id: doctorId }, { _id: 0 }).lean()
@@ -153,19 +193,6 @@ router.patch(
     }
 
     const body = req.body ?? {}
-    if ('experience' in body) {
-      assertProvidedNumericField(
-        body.experience,
-        'Experience must be a whole number between 0 and 70 years.'
-      )
-    }
-    if ('consultationFee' in body) {
-      assertProvidedNumericField(
-        body.consultationFee,
-        'Consultation fee must be greater than 0 and up to 5000.'
-      )
-    }
-
     const rawName = body.name === undefined ? existing.name : body.name
     const rawEmail = body.email === undefined ? existing.email : body.email
     const rawSpecialty = body.specialty === undefined ? existing.specialty : body.specialty
@@ -174,6 +201,10 @@ router.patch(
       body.consultationFee === undefined ? existing.consultationFee : body.consultationFee
     const rawDepartmentId =
       body.departmentId === undefined ? existing.departmentId : body.departmentId
+    const rawAvailable =
+      body.available === undefined ? existing.available : body.available
+    const rawProfileImage =
+      body.profileImage === undefined ? existing.profileImage ?? '' : body.profileImage
 
     const validation = validateDoctorInput({
       name: rawName,
@@ -182,29 +213,40 @@ router.patch(
       experience: rawExperience,
       consultationFee: rawFee,
       departmentId: rawDepartmentId,
+      available: rawAvailable,
+      profileImage: rawProfileImage,
     })
     if (!validation.ok) {
-      throw new AppError(400, validation.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        validation.error,
+        'VALIDATION_ERROR',
+        validation.fieldErrors
+      )
     }
 
     const merged = {
-      name: rawName.trim(),
-      email: rawEmail.trim().toLowerCase(),
-      specialty: rawSpecialty.trim(),
-      experience: Number(rawExperience),
-      consultationFee: Number(rawFee),
+      name: normalizePersonName(rawName),
+      email: normalizeEmail(rawEmail),
+      specialty: normalizePersonName(rawSpecialty),
+      experience: parseStrictInteger(rawExperience, {
+        min: MIN_EXPERIENCE_YEARS,
+        max: MAX_EXPERIENCE_YEARS,
+      }),
+      consultationFee: parseStrictInteger(rawFee, {
+        min: MIN_CONSULTATION_FEE,
+        max: MAX_CONSULTATION_FEE,
+      }),
       departmentId: rawDepartmentId,
-      available:
-        body.available === undefined ? existing.available : Boolean(body.available),
-      profileImage:
-        body.profileImage === undefined
-          ? existing.profileImage ?? ''
-          : String(body.profileImage ?? '').trim(),
+      available: rawAvailable,
+      profileImage: typeof rawProfileImage === 'string' ? rawProfileImage.trim() : '',
     }
 
     const department = await Department.findOne({ id: merged.departmentId }).lean()
     if (!department) {
-      throw new AppError(400, 'Selected department does not exist.', 'INVALID_DEPARTMENT')
+      throw new AppError(400, 'Selected department does not exist.', 'INVALID_DEPARTMENT', {
+        departmentId: 'Selected department does not exist.',
+      })
     }
 
     const duplicateDoctor = await Doctor.findOne({
@@ -219,7 +261,7 @@ router.patch(
       )
     }
 
-    const users = await User.find({}, { _id: 0 }).lean()
+    const users = await User.find({}, { _id: 0, passwordHash: 0 }).lean()
     const prevEmailLower = existing.email.trim().toLowerCase()
     const linkedUser =
       users.find(
@@ -330,13 +372,18 @@ router.patch(
 
 router.patch(
   '/:id/availability',
+  requireAuth,
+  requireRole('ADMIN', 'DOCTOR'),
   asyncHandler(async (req, res) => {
     const doctorId = req.params.id
+    await assertDoctorOwnershipIfDoctorRole(req, doctorId)
+
     if (typeof req.body?.available !== 'boolean') {
       throw new AppError(
         400,
         'Request body must include boolean "available".',
-        'VALIDATION_ERROR'
+        'VALIDATION_ERROR',
+        { available: 'Request body must include boolean "available".' }
       )
     }
 
@@ -376,8 +423,12 @@ router.patch(
 
 router.put(
   '/:id/schedule',
+  requireAuth,
+  requireRole('ADMIN', 'DOCTOR'),
   asyncHandler(async (req, res) => {
     const doctorId = req.params.id
+    await assertDoctorOwnershipIfDoctorRole(req, doctorId)
+
     const body = req.body ?? {}
     const { date, availableSlots, startTime, endTime, slotDuration } = body
 
@@ -385,9 +436,17 @@ router.put(
       doctorId,
       date,
       availableSlots,
+      startTime,
+      endTime,
+      slotDuration,
     })
     if (!validation.ok) {
-      throw new AppError(400, validation.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        validation.error,
+        'VALIDATION_ERROR',
+        validation.fieldErrors
+      )
     }
 
     const doctor = await Doctor.findOne({ id: doctorId }).lean()
@@ -398,13 +457,20 @@ router.put(
     const normalizedSlots = Array.from(new Set(availableSlots)).sort()
     const currentSchedules = [...(doctor.schedules ?? [])]
     const existingSchedule = currentSchedules.find((entry) => entry.date === date)
+    const parsedSlotDuration =
+      slotDuration !== undefined
+        ? parseStrictInteger(slotDuration, {
+            min: MIN_SLOT_DURATION,
+            max: MAX_SLOT_DURATION,
+          })
+        : undefined
 
     const nextSchedule = existingSchedule
       ? {
           ...existingSchedule,
           startTime: startTime ?? existingSchedule.startTime ?? '09:00',
           endTime: endTime ?? existingSchedule.endTime ?? '17:00',
-          slotDuration: slotDuration ?? existingSchedule.slotDuration ?? 30,
+          slotDuration: parsedSlotDuration ?? existingSchedule.slotDuration ?? 30,
           availableSlots: normalizedSlots,
         }
       : {
@@ -413,7 +479,7 @@ router.put(
           date,
           startTime: startTime ?? normalizedSlots[0] ?? '09:00',
           endTime: endTime ?? normalizedSlots[normalizedSlots.length - 1] ?? '17:00',
-          slotDuration: slotDuration ?? 30,
+          slotDuration: parsedSlotDuration ?? 30,
           availableSlots: normalizedSlots,
         }
 
@@ -459,6 +525,8 @@ router.put(
 
 router.delete(
   '/:id',
+  requireAuth,
+  requireRole('ADMIN'),
   asyncHandler(async (req, res) => {
     const doctorId = req.params.id
     const existing = await Doctor.findOne({ id: doctorId }, { _id: 0 }).lean()

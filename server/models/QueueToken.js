@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { isValidDateIso } from '../../src/utils/validation.js'
 
 const queueTokenSchema = new mongoose.Schema(
   {
@@ -7,7 +8,15 @@ const queueTokenSchema = new mongoose.Schema(
     doctorId: { type: String, required: true, trim: true },
     patientId: { type: String, required: true, trim: true },
     tokenNumber: { type: String, required: true, trim: true },
-    queueDate: { type: String, required: true, trim: true },
+    queueDate: {
+      type: String,
+      required: true,
+      trim: true,
+      validate: {
+        validator: (value) => isValidDateIso(value),
+        message: 'Queue date must be valid YYYY-MM-DD.',
+      },
+    },
     status: {
       type: String,
       required: true,

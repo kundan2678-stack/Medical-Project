@@ -9,6 +9,12 @@ import {
   validateRescheduleInput,
 } from '../../src/utils/validation.js'
 import { runAtomicOperation } from '../config/db.js'
+import {
+  requireAuth,
+  requireRole,
+  resolveAuthenticatedDoctor,
+  resolveAuthenticatedPatient,
+} from '../middleware/auth.js'
 import { Appointment, Doctor, Patient, QueueToken } from '../models/index.js'
 import { AppError, asyncHandler, sendOk, stripMongoFields } from '../utils/httpErrors.js'
 import { createEntityId } from '../utils/idGenerator.js'
@@ -18,10 +24,42 @@ const router = express.Router()
 
 router.get(
   '/',
+  requireAuth,
   asyncHandler(async (req, res) => {
     const filter = {}
-    if (req.query.patientId) filter.patientId = String(req.query.patientId).trim()
-    if (req.query.doctorId) filter.doctorId = String(req.query.doctorId).trim()
+    const role = String(req.user.role).toUpperCase()
+
+    if (role === 'PATIENT') {
+      const ownPatient = await resolveAuthenticatedPatient(req.user)
+      if (!ownPatient) {
+        return sendOk(res, [])
+      }
+      if (req.query.patientId && String(req.query.patientId).trim() !== ownPatient.id) {
+        throw new AppError(
+          403,
+          'You can only view your own appointments.',
+          'FORBIDDEN'
+        )
+      }
+      filter.patientId = ownPatient.id
+    } else if (role === 'DOCTOR') {
+      const ownDoctor = await resolveAuthenticatedDoctor(req.user)
+      if (!ownDoctor) {
+        return sendOk(res, [])
+      }
+      if (req.query.doctorId && String(req.query.doctorId).trim() !== ownDoctor.id) {
+        throw new AppError(
+          403,
+          'You can only view appointments assigned to you.',
+          'FORBIDDEN'
+        )
+      }
+      filter.doctorId = ownDoctor.id
+    } else {
+      if (req.query.patientId) filter.patientId = String(req.query.patientId).trim()
+      if (req.query.doctorId) filter.doctorId = String(req.query.doctorId).trim()
+    }
+
     if (req.query.departmentId) filter.departmentId = String(req.query.departmentId).trim()
     if (req.query.date) filter.date = String(req.query.date).trim()
     if (req.query.status) filter.status = String(req.query.status).trim().toUpperCase()
@@ -35,15 +73,49 @@ router.get(
 
 router.post(
   '/',
+  requireAuth,
+  requireRole('PATIENT', 'RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
-    const { patientId, doctorId, date, time } = req.body ?? {}
-    const inputValidation = validateBookingInput({ patientId, doctorId, date, time })
+    const body = req.body ?? {}
+    let effectivePatientId = body.patientId
+
+    if (req.user.role === 'PATIENT') {
+      const ownPatient = await resolveAuthenticatedPatient(req.user)
+      if (!ownPatient) {
+        throw new AppError(
+          404,
+          'No patient profile is associated with your account.',
+          'NOT_FOUND'
+        )
+      }
+      if (body.patientId && body.patientId !== ownPatient.id) {
+        throw new AppError(
+          403,
+          'Patients can only book appointments for themselves.',
+          'FORBIDDEN'
+        )
+      }
+      effectivePatientId = ownPatient.id
+    }
+
+    const { doctorId, date, time } = body
+    const inputValidation = validateBookingInput({
+      patientId: effectivePatientId,
+      doctorId,
+      date,
+      time,
+    })
     if (!inputValidation.ok) {
-      throw new AppError(400, inputValidation.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        inputValidation.error,
+        'VALIDATION_ERROR',
+        inputValidation.fieldErrors
+      )
     }
 
     const [patient, doctor] = await Promise.all([
-      Patient.findOne({ id: patientId }, { _id: 0 }).lean(),
+      Patient.findOne({ id: effectivePatientId }, { _id: 0 }).lean(),
       Doctor.findOne({ id: doctorId }, { _id: 0 }).lean(),
     ])
 
@@ -98,7 +170,7 @@ router.post(
     }
 
     const conflictCheck = checkBookingConflict({
-      patientId,
+      patientId: effectivePatientId,
       doctorId,
       date,
       time,
@@ -111,7 +183,7 @@ router.post(
     const nowIso = now.toISOString()
     const created = await Appointment.create({
       id: createEntityId('apt'),
-      patientId,
+      patientId: effectivePatientId,
       doctorId,
       departmentId: doctor.departmentId,
       date,
@@ -139,12 +211,26 @@ router.post(
 
 router.patch(
   '/:id/cancel',
+  requireAuth,
+  requireRole('PATIENT', 'RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const appointmentId = req.params.id
     const existing = await Appointment.findOne({ id: appointmentId }, { _id: 0 }).lean()
     if (!existing) {
       throw new AppError(404, 'Appointment could not be found.', 'NOT_FOUND')
     }
+
+    if (req.user.role === 'PATIENT') {
+      const ownPatient = await resolveAuthenticatedPatient(req.user)
+      if (!ownPatient || existing.patientId !== ownPatient.id) {
+        throw new AppError(
+          403,
+          'You can only cancel your own appointments.',
+          'FORBIDDEN'
+        )
+      }
+    }
+
     if (!canModifyAppointment(existing)) {
       throw new AppError(
         409,
@@ -218,19 +304,38 @@ router.patch(
 
 router.patch(
   '/:id/reschedule',
+  requireAuth,
+  requireRole('PATIENT', 'RECEPTIONIST', 'ADMIN'),
   asyncHandler(async (req, res) => {
     const appointmentId = req.params.id
     const { date, time } = req.body ?? {}
 
     const inputValidation = validateRescheduleInput({ appointmentId, date, time })
     if (!inputValidation.ok) {
-      throw new AppError(400, inputValidation.error, 'VALIDATION_ERROR')
+      throw new AppError(
+        400,
+        inputValidation.error,
+        'VALIDATION_ERROR',
+        inputValidation.fieldErrors
+      )
     }
 
     const existing = await Appointment.findOne({ id: appointmentId }, { _id: 0 }).lean()
     if (!existing) {
       throw new AppError(404, 'Appointment could not be found.', 'NOT_FOUND')
     }
+
+    if (req.user.role === 'PATIENT') {
+      const ownPatient = await resolveAuthenticatedPatient(req.user)
+      if (!ownPatient || existing.patientId !== ownPatient.id) {
+        throw new AppError(
+          403,
+          'You can only reschedule your own appointments.',
+          'FORBIDDEN'
+        )
+      }
+    }
+
     if (!canModifyAppointment(existing)) {
       throw new AppError(
         409,

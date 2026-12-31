@@ -1,133 +1,124 @@
 # MediQueue — Smart Clinic Appointment & Queue Management System
 
-MediQueue is a pure JavaScript healthcare clinic management web application built with **React**, **Vite**, **Tailwind CSS v4**, and an **Express + MongoDB (Mongoose)** REST backend. It digitizes outpatient appointment scheduling, live waiting-room queue tokens, doctor availability management, and clinic operations across four role-tailored interfaces.
-
-> **Demo Notice:** MediQueue uses **fictional demonstration data only** seeded into MongoDB (`users`, `departments`, `doctors`, `patients`, `appointments`, `queueTokens`, `notifications`). Only the selected demo user ID (`mediqueue:v1:current_user_id`) is stored locally in your browser so page refreshes stay signed into your active role. Role selection on `/login` is not production authentication.
+MediQueue is a full-stack pure JavaScript outpatient clinic platform built with **React**, **Vite**, **Tailwind CSS v4**, **Express 5**, and **MongoDB (Mongoose 9)**. It manages appointment booking, front-desk check-ins, walk-in intake, live waiting-room queue tokens, doctor schedules, role-based access control, clinic branding settings, and operational analytics.
 
 ---
 
-## Key Features by Role
+## Core Capabilities by Role
 
 ### 1. Patient (`/patient`, `/patient/doctors`, `/patient/appointments`)
-- Browse, search, filter (by department & availability), and sort fictional doctors (`DoctorCard` + `DoctorProfileModal`).
-- Book open slots across a 14-day window (`BookingModal` + `SlotPicker`) with automatic past-slot cutoffs, closed-day (`availableSlots: []`) leave handling, and duplicate-booking prevention for both doctor and patient.
-- View upcoming, completed, and cancelled visits (`AppointmentTable`), inspect details, reschedule (`RescheduleModal`), or cancel modifiable appointments while keeping linked queue tokens synced.
+- Self-register via `/login` (`Create Patient Account`) or sign in with existing credentials.
+- Browse, search, filter, and sort clinic specialists (`DoctorDirectoryPage`, `DoctorProfileModal`).
+- Book open slots across a 14-day window (`BookingModal` + `SlotPicker`) with past-slot cutoffs, explicit leave-date closures (`availableSlots: []`), and automatic conflict prevention.
+- Manage own appointments (view details, reschedule, or cancel while automatically cancelling any linked queue token) and review **In-App Notifications**.
 
 ### 2. Doctor (`/doctor`, `/doctor/schedule`, `/doctor/queue`)
-- View live daily KPIs, consultation schedule (`Today`, `Upcoming`, `History` tabs), and a Tailwind CSS appointment status breakdown bar.
-- Toggle profile availability and edit per-date `DoctorSchedule` slots or mark leave dates closed (`AvailabilityManager`) with non-destructive warnings listing affected active bookings.
-- Advance today's ordered patient queue (`Call Next Patient`, `Start Consultation`, `Complete Consultation`).
+- View personal daily schedule metrics, consultation tabs (`Today`, `Upcoming`, `History`), and status distribution.
+- Manage personal availability (`Set Available` / `Set Unavailable`) and per-date slot schedules (`AvailabilityManager`) with non-destructive active-appointment warnings.
+- Advance today's patient queue (`Call Next Patient`, `Start Consultation`, `Complete Consultation`) strictly scoped to their own patients.
 
 ### 3. Receptionist (`/receptionist`, `/receptionist/queue`, `/receptionist/walk-in`)
-- Monitor daily clinic arrivals, checked-in counts, currently serving token, and next waiting patient.
-- Check in today's `BOOKED` visits to generate unique sequential daily `QueueToken`s (`TOK-1xx`, `TOK-2xx`, etc.), while restricting check-in strictly to today's date.
-- Register fictional walk-in patients (`isWalkIn: true`) with closed-day/unavailable-doctor guards and manage queue transitions (`Call Next`, `Start`, `Complete`, `Cancel`).
+- Monitor daily arrivals, waiting counts, and active tokens across clinic doctors.
+- Check in today's `BOOKED` appointments to generate sequential doctor-scoped queue tokens (`TOK-###`).
+- Register walk-in patients (`isWalkIn: true`) with closed-day / unavailable-doctor validation and manage consultation transitions.
 
-### 4. Clinic Administrator (`/admin`, `/admin/doctors`, `/admin/departments`, `/admin/analytics`)
-- View clinic KPIs and live analytics (`Today`, `Last 7 Days`, `All Time`) with pure-React SVG/Tailwind charts (7-day trend, status distribution, department share, scheduled vs. walk-in split, and doctor workload).
-- Create/edit fictional doctors and departments with duplicate checks, non-destructive disable warnings, and protected deletion guards.
-
----
-
-## Tech Stack & Architecture
-
-- **Frontend:** React 19 (JavaScript ES6+, zero TypeScript), Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), React Router (`react-router-dom`), `lucide-react`, `date-fns`.
-- **Backend API & Database:** Express 5 (`server/app.js`, `server/routes/*`), Mongoose 9 (`server/models/*`), CORS, `dotenv`, with idempotent seeding and demo reset (`server/seed/seedDatabase.js`).
-- **Frontend State & API Wiring:**
-  - `vite.config.js` proxies `/api/*` requests during local development to `http://localhost:5000` (configurable via `VITE_API_TARGET`).
-  - `src/services/apiClient.js` and `src/services/apiService.js` communicate with `/api/*` using `VITE_API_BASE_URL` (defaulting to `""` locally to use the Vite proxy).
-  - `src/context/AppContext.jsx` hydrates asynchronously from `GET /api/bootstrap`, refreshes cleanly after every `/api/*` mutation, exposes loading + Retry recovery states if the backend is offline, and keeps only `mediqueue:v1:current_user_id` locally for demo-role continuity.
-  - `src/services/storageService.js` and legacy sync helpers remain intact for offline unit test coverage alongside `src/hooks/useLocalStorage.js` (`mediqueue:ui:sidebar_collapsed`).
-- **Pure Business Rules (`src/utils/`):** Shared by both React UI and Express routes: `appointmentRules.js`, `queueRules.js`, `analyticsRules.js`, `validation.js`, and `dateHelpers.js`.
-- **Testing & Linting:** Zero-install Node built-in `node --test` suites (`tests/*.test.mjs`) and `oxlint`.
+### 4. Clinic Administrator (`/admin`, `/admin/doctors`, `/admin/departments`, `/admin/staff`, `/admin/analytics`, `/admin/settings`)
+- View clinic KPIs and SVG/Tailwind charts across date ranges (`Today`, `Last 7 Days`, `All Time`).
+- Create and manage clinic departments (`AdminDepartmentsPage`) and doctor profiles (`AdminDoctorsPage`) with duplicate checks and protected deletion guards.
+- Provision real `DOCTOR` and `RECEPTIONIST` staff credentials and activate/deactivate accounts (`AdminStaffPage`).
+- Configure clinic name, tagline, address, phone numbers, hours, privacy policy, and terms stored in MongoDB `ClinicSettings` (`AdminSettingsPage`), reflected dynamically across the footer, header, and sign-in screen.
 
 ---
 
-## Project Structure & Routes
+## Authentication, Security & Notifications
+
+- **Password & Token Security:** Passwords are validated for 8–72 UTF-8 bytes and hashed with `bcryptjs` (cost 10). Stateless `Authorization: Bearer <token>` JWTs are verified on every protected endpoint (`requireAuth`) and checked against active database users and roles (`requireRole`), with strict per-user ownership checks on patient appointments, doctor schedules/queues, and notifications.
+- **Session Persistence:** Only the signed JWT is kept in browser `sessionStorage` (`mediqueue_auth_token`). Client UI preferences store only sidebar collapse state (`mediqueue:ui:sidebar_collapsed`).
+- **In-App Notifications:** Appointment bookings, cancellations, reschedules, check-ins, and consultation transitions persist real `Notification` documents in MongoDB and appear in the header **In-App Notifications** bell. External SMS/email providers (e.g., AWS SES / SNS / Twilio) can be plugged into `server/utils/notifications.js` without changing route contracts.
+
+---
+
+## Project Structure
 
 ```text
 medical/
-├── docs/MEDIQUEUE_SPEC.md          # Full product specification
-├── public/_redirects               # Netlify SPA rewrite fallback
-├── vercel.json                     # Vercel SPA rewrite fallback
+├── server/
+│   ├── config/             # db.js (Mongoose + replica-set txn / rollback), env.js
+│   ├── middleware/         # auth.js (requireAuth, requireRole, ownership), errorHandler.js
+│   ├── models/             # User, ClinicSettings, Department, Doctor, Patient, Appointment, QueueToken, Notification
+│   ├── routes/             # auth, settingsRoutes, adminUsers, bootstrap, health, departments, doctors, appointments, queue, notifications, analytics
+│   ├── scripts/            # createAdmin.js (`npm run create-admin`), seedDev.js (`npm run seed:dev`)
+│   ├── services/           # settingsService.js, clinicDataService.js (role-scoped bootstrap)
+│   ├── utils/              # auth.js, httpErrors.js, idGenerator.js, notifications.js
+│   ├── app.js              # Express app factory
+│   └── index.js            # Production/dev API entry point
 ├── src/
-│   ├── components/
-│   │   ├── admin/                  # ClinicCharts, DoctorFormModal, DepartmentFormModal
-│   │   ├── appointments/           # AppointmentTable, SlotPicker, Booking/Reschedule/Details/Cancel modals
-│   │   ├── common/                 # Button, DashboardCard, StatusBadge, Modal, EmptyState, SearchBar, FormInput, ErrorBoundary
-│   │   ├── doctors/                # DoctorCard, DoctorProfileModal, AvailabilityManager, DoctorAppointmentDetailsModal
-│   │   ├── layout/                 # PublicNavbar, Footer, AppShell, RoleRoute
-│   │   └── queue/                  # QueueTokenList
-│   ├── context/                    # AppContext.jsx, useApp.js
-│   ├── data/                       # seedData.js (8-entity fictional dataset)
-│   ├── hooks/                      # useCurrentDate.js, useLocalStorage.js
-│   ├── pages/
-│   │   ├── admin/                  # AdminDashboard, AdminDoctorsPage, AdminDepartmentsPage, AdminAnalyticsPage
-│   │   ├── doctor/                 # DoctorDashboard, DoctorSchedulePage, DoctorQueuePage
-│   │   ├── patient/                # PatientDashboard, DoctorDirectoryPage, PatientAppointmentsPage
-│   │   ├── public/                 # LandingPage, DemoLoginPage, NotFoundPage
-│   │   └── receptionist/           # ReceptionistDashboard, ReceptionistQueuePage, WalkInRegistrationPage
-│   ├── services/                   # storageService, doctorService, patientService, departmentService, appointmentService, queueService
-│   ├── utils/                      # appointmentRules, queueRules, analyticsRules, validation, dateHelpers
-│   ├── App.jsx                     # Route-split BrowserRouter & RoleRoute configuration
-│   ├── index.css                   # Tailwind CSS v4 @theme tokens & typography
-│   └── main.jsx
-└── tests/                          # phase2a.test.mjs, phase2b.test.mjs, phase2c.test.mjs
+│   ├── components/         # admin, appointments, common, doctors, layout, queue UI components
+│   ├── context/            # AppContext.jsx, useApp.js
+│   ├── hooks/              # useCurrentDate.js, useLocalStorage.js
+│   ├── pages/              # admin, doctor, patient, receptionist, public (LandingPage, LoginPage, NotFoundPage)
+│   ├── services/           # apiClient.js, apiService.js, authStorage.js
+│   ├── utils/              # Shared pure rules: appointmentRules, queueRules, analyticsRules, validation, dateHelpers, focusTrap
+│   ├── App.jsx             # React Router + RoleRoute RBAC configuration
+│   └── index.css           # Tailwind CSS v4 @theme tokens
+├── tests/                  # Node built-in test suites (`npm test`)
+├── public/_redirects       # Netlify SPA rewrite fallback
+└── vercel.json             # Vercel SPA rewrite fallback
 ```
-
-### Application Routes
-- Public: `/`, `/login`, `*` (404 recovery)
-- Patient: `/patient`, `/patient/doctors`, `/patient/appointments`
-- Doctor: `/doctor`, `/doctor/schedule`, `/doctor/queue`
-- Receptionist: `/receptionist`, `/receptionist/queue`, `/receptionist/walk-in`
-- Admin: `/admin`, `/admin/doctors`, `/admin/departments`, `/admin/analytics`
 
 ---
 
-## Local Setup & Commands
+## Initial Setup & Commands
 
-1. Copy `.env.example` to `.env` (gitignored) and configure your MongoDB URI (`MONGODB_URI`), `PORT=5000`, and `CORS_ORIGIN=http://localhost:5173`.
-2. Start the backend and frontend in separate terminals:
+1. Copy `.env.example` to `.env` (gitignored) and configure `MONGODB_URI`, `JWT_SECRET` (at least 32 characters in production), and `CORS_ORIGIN`.
+2. Install dependencies (`Node.js 20.19+` or `22.12+` required by Vite 8):
 
 ```powershell
-# Install dependencies (Node.js 20.19+ or 22.12+ required by Vite 8)
 npm install
+```
 
+3. Create your first **Clinic Administrator** account (reads `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` from `.env` / environment or `--name=`, `--email=`, `--password=` flags; refuses to overwrite an existing admin):
+
+```powershell
+npm run create-admin -- --name="Clinic Admin" --email="admin@yourclinic.org" --password="ReplaceWithStrongPassword"
+```
+
+4. Start the backend API and frontend dev server in separate terminals:
+
+```powershell
 # Terminal 1: Start Express + MongoDB API server (http://localhost:5000)
 npm run server:dev
 
-# Terminal 2: Start Vite frontend dev server (http://localhost:5173, proxies /api -> :5000)
+# Terminal 2: Start Vite frontend (http://localhost:5173, proxies /api -> :5000)
 npm run dev
 ```
 
-Additional commands:
+### Optional Development Seeding (Non-Production Only)
+Startup (`npm run server` / `npm run server:dev`) **never** auto-seeds sample data. To populate sample records strictly in local development, set `DEV_SEED_PASSWORD` and pass `--confirm-dev-seed`:
 
 ```powershell
-# Run Express backend without file watch
-npm run server
-
-# Run all automated unit, backend smoke, and API client tests
-npm test
-
-# Lint all frontend, backend, and test files with oxlint
-npm run lint
-
-# Build production frontend bundle into dist/
-npm run build
+$env:DEV_SEED_PASSWORD="ReplaceDevPassword123"; npm run seed:dev -- --confirm-dev-seed
 ```
 
-For separated deployments (for example frontend on Vercel/Netlify and Express backend on Render/Railway), set `VITE_API_BASE_URL` at frontend build time to your deployed API origin (never put `MONGODB_URI` in any `VITE_*` variable), and configure `CORS_ORIGIN` on the Express server to allow your frontend origin.
+### Verification & Build Scripts
+
+```powershell
+npm test        # Run all Node test suites (rules, API client, server smoke, auth & RBAC)
+npm run lint    # Run oxlint across frontend, server, and tests
+npm run build   # Build frontend bundle into dist/
+npm run server  # Run Express API in standard mode (production/staging)
+```
 
 ---
 
-## Deployment (Vercel / Netlify)
+## Deployment (AWS Amplify + Separate Express API)
 
-MediQueue is a static SPA with client-side routes:
-- **Vercel:** Included [vercel.json](vercel.json) rewrites all routes (`/(.*)`) to `/index.html`. Connect the repository with build command `npm run build` and output directory `dist`.
-- **Netlify:** Included [public/_redirects](public/_redirects) rewrites `/* /index.html 200`. Use build command `npm run build` and publish directory `dist`.
-
----
-
-## Future Backend / Supabase Migration Path
-
-Because UI components only call `AppContext` and domain services (`doctorService`, `patientService`, `departmentService`, `appointmentService`, `queueService`), migrating to **Supabase / PostgreSQL** later requires swapping only `src/services/` internals (replacing `storageService.js` calls with Supabase queries, Supabase Auth, Row Level Security policies, and Realtime queue subscriptions) without rewriting React pages or UI primitives.
+1. **Backend API (`server/index.js`):**
+   - Set `NODE_ENV=production`
+   - Set `MONGODB_URI=<your MongoDB Atlas connection string>`
+   - Set `JWT_SECRET=<cryptographically strong 32+ char secret>`
+   - Set `CORS_ORIGIN=https://<your-amplify-domain>` (never `*`)
+   - Run `npm run create-admin` once against your production database to provision your first Administrator.
+2. **Frontend (`dist/` on AWS Amplify / Vercel / Netlify):**
+   - Set build environment variable `VITE_API_BASE_URL=https://<your-api-domain>` (no trailing slash; **never** place `MONGODB_URI` or `JWT_SECRET` in any `VITE_*` variable).
+   - Build command: `npm run build`, output directory: `dist`, and configure SPA rewrite rule `</^[^.]+$|\\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json)$)([^.]+$)/>` -> `/index.html` (`200`) on Amplify (or use `vercel.json` / `public/_redirects`).

@@ -95,6 +95,7 @@ function SlotPicker({
           max={dateBounds.maxIso}
           value={selectedDate}
           onChange={(e) => {
+            if (!e.target.value) return
             onSelectDate(e.target.value)
             onSelectTime('')
           }}

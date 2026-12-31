@@ -1,5 +1,4 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from './apiClient.js'
-import { getCurrentUserId, setCurrentUserId } from './storageService.js'
 
 export function deriveSchedulesFromDoctors(doctors = []) {
   if (!Array.isArray(doctors)) return []
@@ -14,34 +13,25 @@ export function normalizeBootstrapPayload(data = {}) {
   const doctors = Array.isArray(data.doctors) ? data.doctors : []
   const patients = Array.isArray(data.patients) ? data.patients : []
   const appointments = Array.isArray(data.appointments) ? data.appointments : []
+  const occupiedSlots = Array.isArray(data.occupiedSlots)
+    ? data.occupiedSlots
+    : appointments
   const queueTokens = Array.isArray(data.queueTokens) ? data.queueTokens : []
   const notifications = Array.isArray(data.notifications) ? data.notifications : []
+  const settings = data.settings && typeof data.settings === 'object' ? data.settings : null
 
   return {
+    settings,
     users,
     departments,
     doctors,
     schedules: deriveSchedulesFromDoctors(doctors),
     patients,
     appointments,
+    occupiedSlots,
     queueTokens,
     notifications,
   }
-}
-
-export function reconcileSessionUserId(users = []) {
-  const storedId = getCurrentUserId()
-  if (!storedId) return null
-  const stillValid = users.some((user) => user.id === storedId && user.isActive)
-  if (!stillValid) {
-    setCurrentUserId(null)
-    return null
-  }
-  return storedId
-}
-
-export function persistSessionUserId(userId) {
-  return setCurrentUserId(userId)
 }
 
 async function wrapApiCall(requestFn) {
@@ -57,6 +47,7 @@ async function wrapApiCall(requestFn) {
       token: payload.token,
       error: null,
       code: null,
+      status: 200,
       isNetworkError: false,
     }
   } catch (err) {
@@ -66,6 +57,7 @@ async function wrapApiCall(requestFn) {
         aborted: true,
         error: 'Request cancelled.',
         code: 'ABORTED',
+        status: 0,
         isNetworkError: false,
       }
     }
@@ -73,36 +65,103 @@ async function wrapApiCall(requestFn) {
       ok: false,
       data: null,
       error: err?.message || 'Unable to complete the requested operation.',
+      fieldErrors: err?.fieldErrors ?? err?.payload?.fieldErrors ?? null,
       code: err?.code || 'API_ERROR',
+      status: err?.status ?? 0,
       isNetworkError: Boolean(err?.isNetworkError),
     }
   }
 }
 
-export async function fetchBootstrapApi(options) {
-  const res = await wrapApiCall(() => apiGet('/api/bootstrap', options))
-  if (!res.ok) return res
-  const normalized = normalizeBootstrapPayload(res.data)
-  return {
-    ...res,
-    data: {
-      currentUserId: reconcileSessionUserId(normalized.users),
-      ...normalized,
-    },
+export function fetchPublicSettingsApi(options) {
+  return wrapApiCall(() =>
+    apiGet('/api/settings/public', { ...options, skipAuth: true })
+  )
+}
+
+export async function fetchPublicDirectoryApi(options) {
+  try {
+    const [doctorsRes, deptsRes] = await Promise.all([
+      apiGet('/api/doctors', { ...options, skipAuth: true }),
+      apiGet('/api/departments', { ...options, skipAuth: true }),
+    ])
+    const doctors = Array.isArray(doctorsRes.data) ? doctorsRes.data : []
+    const departments = Array.isArray(deptsRes.data) ? deptsRes.data : []
+    return {
+      ok: true,
+      data: {
+        doctors,
+        departments,
+        schedules: deriveSchedulesFromDoctors(doctors),
+      },
+      error: null,
+      isNetworkError: false,
+    }
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      return { ok: false, aborted: true, error: 'Request cancelled.' }
+    }
+    return {
+      ok: false,
+      data: null,
+      error: err?.message || 'Unable to load clinic directory.',
+      isNetworkError: Boolean(err?.isNetworkError),
+    }
   }
 }
 
-export async function resetDemoApi() {
-  const res = await wrapApiCall(() => apiPost('/api/demo/reset'))
+export function loginApi({ email, password }) {
+  return wrapApiCall(() =>
+    apiPost(
+      '/api/auth/login',
+      { email, password },
+      { skipAuth: true, skipUnauthorizedHandler: true }
+    )
+  )
+}
+
+export function registerPatientApi(payload) {
+  return wrapApiCall(() =>
+    apiPost('/api/auth/register', payload, {
+      skipAuth: true,
+      skipUnauthorizedHandler: true,
+    })
+  )
+}
+
+export function fetchAuthMeApi(options) {
+  return wrapApiCall(() =>
+    apiGet('/api/auth/me', { ...options, skipUnauthorizedHandler: true })
+  )
+}
+
+export function logoutApi() {
+  return wrapApiCall(() =>
+    apiPost('/api/auth/logout', {}, { skipUnauthorizedHandler: true })
+  )
+}
+
+export async function fetchBootstrapApi(options) {
+  const res = await wrapApiCall(() => apiGet('/api/bootstrap', options))
   if (!res.ok) return res
-  const normalized = normalizeBootstrapPayload(res.data)
   return {
     ...res,
-    data: {
-      currentUserId: reconcileSessionUserId(normalized.users),
-      ...normalized,
-    },
+    data: normalizeBootstrapPayload(res.data),
   }
+}
+
+export function updateClinicSettingsApi(settingsPayload) {
+  return wrapApiCall(() => apiPut('/api/settings', settingsPayload))
+}
+
+export function createStaffUserApi(staffPayload) {
+  return wrapApiCall(() => apiPost('/api/admin/users', staffPayload))
+}
+
+export function updateStaffStatusApi(userId, isActive) {
+  return wrapApiCall(() =>
+    apiPatch(`/api/admin/users/${encodeURIComponent(userId)}/status`, { isActive })
+  )
 }
 
 export function createAppointmentApi({ patientId, doctorId, date, time }) {
@@ -199,8 +258,6 @@ export function markNotificationReadApi(notificationId) {
   )
 }
 
-export function markAllNotificationsReadApi(userId) {
-  return wrapApiCall(() =>
-    apiPatch('/api/notifications/read-all', userId ? { userId } : {})
-  )
+export function markAllNotificationsReadApi() {
+  return wrapApiCall(() => apiPatch('/api/notifications/read-all', {}))
 }
