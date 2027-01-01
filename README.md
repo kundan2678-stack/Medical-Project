@@ -3,6 +3,13 @@
 MediQueue is a full-stack pure JavaScript outpatient clinic platform built with **React**, **Vite**, **Tailwind CSS v4**, **Express 5**, and **MongoDB (Mongoose 9)**. It manages appointment booking, front-desk check-ins, walk-in intake, live waiting-room queue tokens, doctor schedules, role-based access control, clinic branding settings, and operational analytics.
 
 ---
+## Live Demo
+
+- **Frontend (Vercel):** https://medical-project-azure.vercel.app
+- **Backend API (Render):** https://medical-project-cx4p.onrender.com
+- **API Health Check:** https://medical-project-cx4p.onrender.com/api/health
+
+
 
 ## Core Capabilities by Role
 
